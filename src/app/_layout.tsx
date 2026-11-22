@@ -1,18 +1,75 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router';
+import { useNetworkState } from 'expo-network';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { outboxJobs, syncOutbox } from '@/lib/outbox';
+import { C } from '@/lib/theme';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <AuthProvider>
+      <StatusBar style="dark" />
+      <Gate />
+    </AuthProvider>
   );
+}
+
+function Gate() {
+  const { ready, session, profile } = useAuth();
+  const isOwner = !!session && profile?.role === 'owner' && profile.active;
+  const isWorker = !!session && profile?.role === 'worker' && profile.active;
+
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
+        <ActivityIndicator color={C.wine} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {isOwner ? <OwnerSync /> : null}
+      <Stack
+        screenOptions={{
+          headerTransparent: false,
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: C.bg },
+          headerTintColor: C.wine,
+          headerTitleStyle: { color: C.ink, fontWeight: '700' },
+          headerBackButtonDisplayMode: 'minimal',
+          contentStyle: { backgroundColor: C.bg },
+        }}>
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Protected guard={!isOwner && !isWorker}>
+          <Stack.Screen name="welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ title: 'Log in' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={isOwner}>
+          <Stack.Screen name="(owner)" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={isWorker}>
+          <Stack.Screen name="(worker)" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </>
+  );
+}
+
+// Uploads orders saved offline: on start, when the internet comes back, and every 20 seconds while some wait.
+function OwnerSync() {
+  const net = useNetworkState();
+  const online = net.isInternetReachable ?? net.isConnected;
+  useEffect(() => {
+    if (online !== false) void syncOutbox();
+  }, [online]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (outboxJobs().length) void syncOutbox();
+    }, 20000);
+    return () => clearInterval(t);
+  }, []);
+  return null;
 }

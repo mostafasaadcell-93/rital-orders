@@ -1,0 +1,89 @@
+-- Local test of the rules: lock, price hiding, worker steps, owner override.
+\set ON_ERROR_STOP 1
+insert into auth.users values
+  ('00000000-0000-0000-0000-00000000000a','owner@x'),
+  ('00000000-0000-0000-0000-0000000000b1','ali@workers'),
+  ('00000000-0000-0000-0000-0000000000b2','sami@workers'),
+  ('00000000-0000-0000-0000-0000000000b3','gone@workers');
+insert into profiles (id, full_name, username, role, active) values
+  ('00000000-0000-0000-0000-00000000000a','Owner',null,'owner',true),
+  ('00000000-0000-0000-0000-0000000000b1','Ali Hassan','ali','worker',true),
+  ('00000000-0000-0000-0000-0000000000b2','Sami Khalil','sami','worker',true),
+  ('00000000-0000-0000-0000-0000000000b3','Old Worker','gone','worker',false);
+
+-- ===== owner creates 2 orders =====
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into orders (id, branch_id, client_name, title) values
+  ('11111111-1111-1111-1111-111111111111','rital-aramoun','Mona Haddad','Perla salon'),
+  ('22222222-2222-2222-2222-222222222222','zaatar-beirut','Karim Aoun','Dining set');
+insert into orders (branch_id, client_name, title) values ('rital-aramoun','X','Second Aramoun');
+insert into order_items (id, order_id, name, qty) values
+  ('33333333-3333-3333-3333-333333333333','11111111-1111-1111-1111-111111111111','Perla Salon',1);
+insert into order_private (order_id, client_phone, item_prices, deposit) values
+  ('11111111-1111-1111-1111-111111111111','+961 3 000000','{"33333333-3333-3333-3333-333333333333": 1800}',500);
+select 'order numbers' as t, string_agg(order_no, ', ' order by order_no) from orders;
+
+-- ===== worker Ali =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select 'ali sees orders' as t, count(*) from orders;
+select 'ali sees PRICES rows (must be 0)' as t, count(*) from order_private;
+do $$ begin
+  update orders set status='delivered' where id='11111111-1111-1111-1111-111111111111';
+  if found then raise exception 'FAIL: worker updated order directly'; end if;
+  raise notice 'ok: worker cannot update orders directly';
+end $$;
+do $$ begin
+  begin perform mark_received('11111111-1111-1111-1111-111111111111');
+    raise exception 'FAIL: received before taking';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok: cannot mark received before taking (%)', sqlerrm; end;
+end $$;
+select 'ali takes' as t, order_no, taken_by is not null from take_order('11111111-1111-1111-1111-111111111111');
+
+-- ===== worker Sami tries the same order =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+do $$ begin
+  begin perform take_order('11111111-1111-1111-1111-111111111111');
+    raise exception 'FAIL: double take';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok: blocked -> %', sqlerrm; end;
+  begin perform mark_received('11111111-1111-1111-1111-111111111111');
+    raise exception 'FAIL: sami moved ali''s order';
+  exception when others then
+    if sqlerrm like 'FAIL%' then raise; end if;
+    raise notice 'ok: sami cannot move ali''s order'; end;
+end $$;
+
+-- ===== inactive worker =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b3';
+select 'inactive sees orders (must be 0)' as t, count(*) from orders;
+do $$ begin
+  begin perform take_order('22222222-2222-2222-2222-222222222222'); raise exception 'FAIL: inactive took';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: inactive blocked'; end;
+end $$;
+
+-- ===== anon =====
+reset request.jwt.claim.sub;
+set role anon;
+select 'anon sees orders (must be 0)' as t, count(*) from orders;
+set role authenticated;
+
+-- ===== Ali finishes his steps =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select 'received' as t, status from mark_received('11111111-1111-1111-1111-111111111111');
+select 'delivered' as t, status from mark_delivered('11111111-1111-1111-1111-111111111111');
+do $$ begin
+  begin perform mark_delivered('11111111-1111-1111-1111-111111111111'); raise exception 'FAIL: delivered twice';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: cannot repeat step'; end;
+end $$;
+
+-- ===== owner override (urgent): back to in stock + unassign =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update orders set status='in_stock', delivered_at=null, taken_by=null, taken_at=null
+ where id='11111111-1111-1111-1111-111111111111';
+select 'owner sees prices' as t, item_prices, deposit from order_private;
+select 'history' as t, e.kind, p.full_name from order_events e left join profiles p on p.id=e.by_user
+ where order_id='11111111-1111-1111-1111-111111111111' order by e.id;

@@ -1,56 +1,75 @@
-# Welcome to your Expo app 👋
+# Rital Orders
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Order tracking app for **Rital Furniture** (Aramoun, Damour) and **Zaatar Beirut**.
+One app, two roles:
 
-## Get started
+| | Owner 👑 | Worker 🔧 |
+|---|---|---|
+| Logs in with | email + password | username + 6-digit PIN (made by the owner) |
+| Sees | one branch at a time (Rital Aramoun / Rital Damour / Zaatar Beirut) | all 3 branches together, each order tagged with its branch |
+| Does | creates orders (client, items, photos, custom size/color, prices), watches status live, makes the client PDF, fixes mistakes | takes an order (locks it), marks **Received**, then **Delivered** |
+| Prices, client phone/address | yes | **never**, blocked in the database, not just hidden |
 
-1. Install dependencies
+## Order life cycle
 
-   ```bash
-   npm install
-   ```
+| Status | Means | Who moves it |
+|---|---|---|
+| 🟡 Pending | waiting for the factory | created by the owner; a worker **takes** it (locked to him) |
+| 🔵 In Stock | the factory delivered it to the stock | the worker who took it taps **Received from factory** |
+| 🟢 Delivered | packaged and on the truck to the client | the same worker taps **Packaged & on the truck** |
 
-2. Start the app
+Two workers tapping **Take** at the same moment: exactly one gets it, the other sees
+"Already taken by *name*". Tested with 20 simultaneous taps (`supabase/tests`).
 
-   ```bash
-   npx expo start
-   ```
+The owner can override any of this (urgent changes): set any status, free an order from a worker, edit or delete it.
 
-In the output, you'll find options to open the app in a
+## Offline
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+* Owner: **Save** writes the order to the phone instantly (photos too). It uploads by itself when the internet is back.
+  Half-typed orders are autosaved too, so an app crash or dead battery loses nothing.
+* Taking an order and changing status need internet (that's what makes the lock fair).
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Stack
 
-## Get a fresh project
+Expo SDK 58 + Expo Router + TypeScript · Supabase (Postgres, Auth, Realtime, Storage, Edge Function) ·
+`expo-print` + `expo-sharing` for the PDF.
 
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/app/            screens (welcome, login, (owner)/..., (worker)/...)
+src/components/     UI pieces, OrderForm
+src/lib/            supabase client, auth, api, offline outbox, photos, pdf
+supabase/migrations/0001_init.sql        tables, security rules, lock functions
+supabase/functions/manage-workers/       owner creates/disables workers
+supabase/setup_owner.sql                 makes the owner account an owner
+supabase/tests/                          local tests of the rules
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Setup (one time)
 
-### Other setup steps
+| # | Step | Where |
+|---|---|---|
+| 1 | Create a free project | supabase.com → New project |
+| 2 | Run `supabase/migrations/0001_init.sql` | Dashboard → SQL Editor |
+| 3 | Create the owner login (email + password, tick *Auto Confirm*) | Dashboard → Authentication → Users → Add user |
+| 4 | Edit + run `supabase/setup_owner.sql` (owner email + name) | SQL Editor |
+| 5 | Deploy the worker function: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase functions deploy manage-workers` | your PC terminal |
+| 6 | Copy `.env.example` to `.env`, paste URL + publishable key | Dashboard → Project Settings → API Keys |
+| 7 | `npm install`, then `npx expo start`, scan the QR with the iPhone camera (Expo Go app) | your PC |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Branch phone numbers (shown to workers so they know who to call) live in the `branches` table: edit them in Dashboard → Table Editor.
 
-## Learn more
+## Checks
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npx tsc --noEmit      # types
+npx eslint .          # lint
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Database rules test (needs a local Postgres):
+`psql -f supabase/tests/stub_supabase.sql && psql -f supabase/migrations/0001_init.sql && psql -f supabase/tests/test_rules.sql`
 
-## Join the community
+## Next
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+* Desktop for the office PC (web build as an installable app)
+* App Store / Google Play builds with EAS (`npx eas-cli@latest build`), no Mac needed
+* Push notifications (owner: "Ali took RA-0007"; workers: "new order")

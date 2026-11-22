@@ -1,0 +1,39 @@
+import 'expo-sqlite/localStorage/install';
+import { createClient } from '@supabase/supabase-js';
+import { AppState, Platform } from 'react-native';
+
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+export const isConfigured = !!SUPABASE_URL && !!SUPABASE_KEY;
+
+export const supabase = createClient(SUPABASE_URL || 'https://not-configured.supabase.co', SUPABASE_KEY || 'missing', {
+  auth: {
+    storage: localStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  },
+});
+
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
+
+// Workers type a username; Supabase needs an email. Same rule as the edge function.
+export const WORKER_DOMAIN = 'workers.ritalorders.app';
+export const workerEmail = (username: string) => `${username.trim().toLowerCase()}@${WORKER_DOMAIN}`;
+
+// Turn database errors into words a worker understands
+export function friendlyError(e: unknown): string {
+  const msg = (e as { message?: string })?.message ?? String(e);
+  if (msg.includes('ALREADY_TAKEN:')) return `Already taken by ${msg.split('ALREADY_TAKEN:')[1].trim()}. Pick another order.`;
+  if (msg.includes('NOT_YOURS_OR_WRONG_STEP')) return 'This order changed. Pull down to refresh.';
+  if (msg.includes('NOT_ALLOWED')) return 'Your account is not allowed to do this.';
+  if (msg.includes('NOT_FOUND')) return 'This order no longer exists.';
+  if (msg.includes('Invalid login credentials')) return 'Wrong login details.';
+  if (/network|fetch|Failed to fetch|timed? ?out/i.test(msg)) return 'No internet. Try again when you are connected.';
+  return msg;
+}

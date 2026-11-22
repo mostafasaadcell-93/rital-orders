@@ -1,0 +1,107 @@
+export type Role = 'owner' | 'worker';
+export type OrderStatus = 'pending' | 'in_stock' | 'delivered';
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  username: string | null;
+  role: Role;
+  active: boolean;
+};
+
+export type Branch = {
+  id: string;
+  name: string;
+  brand: string;
+  short: string;
+  phone: string | null;
+  sort: number;
+};
+
+export type OrderItem = {
+  id: string;
+  order_id: string;
+  position: number;
+  name: string;
+  code: string | null;
+  color: string | null;
+  dimensions: string | null;
+  custom_notes: string | null;
+  qty: number;
+  photos: string[];
+};
+
+export type Order = {
+  id: string;
+  order_no: string | null;
+  branch_id: string;
+  client_name: string;
+  title: string;
+  notes: string | null;
+  delivery_date: string | null;
+  status: OrderStatus;
+  taken_by: string | null;
+  taken_at: string | null;
+  received_at: string | null;
+  delivered_at: string | null;
+  created_at: string;
+  updated_at: string;
+  items?: OrderItem[];
+  taker?: { full_name: string } | null;
+  branch?: Pick<Branch, 'name' | 'phone' | 'brand'> | null;
+};
+
+// owner-only data (prices + client contact)
+export type OrderPrivate = {
+  order_id: string;
+  client_phone: string | null;
+  client_address: string | null;
+  owner_notes: string | null;
+  item_prices: Record<string, number>;
+  discount: number;
+  delivery_fee: number;
+  deposit: number;
+  payment_method: string | null;
+  currency: string;
+};
+
+export type OrderEvent = {
+  id: number;
+  kind: string;
+  at: string;
+  who?: { full_name: string } | null;
+};
+
+// ---------- the form the owner fills (also what the offline outbox stores) ----------
+export type PhotoRef = { path?: string; localUri?: string }; // path = uploaded, localUri = waiting
+
+export type DraftItem = {
+  id: string;
+  name: string;
+  code: string;
+  color: string;
+  dimensions: string;
+  custom_notes: string;
+  qty: string;
+  unit_price: string;
+  photos: PhotoRef[];
+};
+
+export type DraftOrder = {
+  id: string;
+  isNew: boolean;
+  branch_id: string;
+  client_name: string;
+  client_phone: string;
+  client_address: string;
+  title: string;
+  notes: string;
+  owner_notes: string;
+  delivery_date: string; // YYYY-MM-DD or ''
+  payment_method: string;
+  discount: string;
+  delivery_fee: string;
+  deposit: string;
+  items: DraftItem[];
+  removedPhotos: string[]; // storage paths to delete after sync
+};
