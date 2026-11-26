@@ -1,15 +1,17 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
+import { GALLERY_ZAATAR_LOGO_SVG, MAISON_DU_RITAL_LOGO, MAISON_DU_RITAL_LOGO_RATIO } from '@/lib/brand-assets';
 import { money } from '@/lib/format';
 import { C } from '@/lib/theme';
 import type { OrderItem } from '@/lib/types';
-import { Card, Photo, usePhotoUrls } from './ui';
+import { Card, Logo, Photo, usePhotoUrls } from './ui';
 
 const BRANCH_COLORS: Record<string, { fg: string; bg: string }> = {
   'rital-aramoun': { fg: C.wine, bg: C.wineSoft },
-  'rital-damour': { fg: '#4F4B4B', bg: '#EEEBEA' },
-  'zaatar-beirut': { fg: '#2F6B3A', bg: '#E5F1E7' },
+  'rital-damour': { fg: '#6B3F1F', bg: '#F3E6D5' }, // Maison du Rital walnut + beige
+  'zaatar-beirut': { fg: '#C1272D', bg: '#F1F1F1' }, // Gallery Zaatar red + grey
 };
 
 export function BranchTag({ id, name }: { id: string; name?: string | null }) {
@@ -105,3 +107,17 @@ const st = StyleSheet.create({
   zoomHint: { color: '#bbb', marginTop: 12 },
 });
 
+
+// Each branch's own logo (used on the owner's branch picker)
+export function BranchLogo({ id, height = 44 }: { id: string; height?: number }) {
+  if (id === 'rital-damour')
+    return (
+      <Image
+        source={{ uri: MAISON_DU_RITAL_LOGO }}
+        style={{ height, width: height * MAISON_DU_RITAL_LOGO_RATIO, borderRadius: 6 }}
+        contentFit="cover"
+      />
+    );
+  if (id === 'zaatar-beirut') return <SvgXml xml={GALLERY_ZAATAR_LOGO_SVG} height={height} width={height * (523 / 268)} />;
+  return <Logo width={height * 3} />;
+}

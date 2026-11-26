@@ -1,4 +1,9 @@
 // The order sheet layout (pure HTML, no app code, so it can be previewed anywhere).
+// Each branch has its own brand, so each gets its own sheet design:
+//   Rital Aramoun  -> Rital Furniture (wine + grey, 3 circles logo)
+//   Rital Damour   -> Maison du Rital (walnut + gold + beige, serif, MR monogram)
+//   Zaatar Beirut  -> Gallery Zaatar  (red + black on white, geometric sans)
+import { GALLERY_ZAATAR_LOGO_SVG, MAISON_DU_RITAL_LOGO } from './brand-assets';
 import { dayOnly, money, shortDate, totals } from './format';
 import type { Order, OrderPrivate } from './types';
 
@@ -7,13 +12,124 @@ export const RITAL_LOGO_SVG = `<svg viewBox="0 0 96 32" xmlns="http://www.w3.org
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]!);
 
+type HeadCtx = { no: string; date: string; delivery: string; branch: string };
+type Theme = {
+  brand: string;
+  footer: string[]; // extra footer bits (handle, slogan)
+  head: (c: HeadCtx) => string;
+  css: string; // sets the colour variables + this brand's own touches
+};
+
+const docBlock = (c: HeadCtx) => `
+  <div class="doc">
+    <h1>Order</h1>
+    <div class="no">${esc(c.no)}</div>
+    <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
+  </div>`;
+
+export const THEMES: Record<string, Theme> = {
+  // ---------------- Rital Aramoun ----------------
+  'rital-aramoun': {
+    brand: 'Rital Furniture',
+    footer: ['@rital.furniture'],
+    head: (c) => `
+      <div class="top">
+        <div>
+          <div class="logo">${RITAL_LOGO_SVG}</div>
+          <div class="brand">RITAL FURNITURE</div>
+          <div class="tag">Everything your home deserves · ${esc(c.branch)}</div>
+        </div>
+        ${docBlock(c)}
+      </div>`,
+    css: `
+      :root { --ink:#231D1D; --muted:#6F6866; --accent:#8C1C21; --soft:#F6F2F1; --line:#ECE5E3; --th-bg:#8C1C21; --th-fg:#fff; --due-bg:#F8EDED; --due-fg:#8C1C21;
+              --body: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; --display: var(--body); }
+      .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid var(--accent); padding-bottom:12px; }
+      .logo svg { width:120px; height:40px; display:block; }
+      .brand { font-weight:800; letter-spacing:.14em; color:var(--accent); font-size:17px; margin-top:6px; }
+      .tag { color:#7B7777; font-size:10.5px; margin-top:2px; }
+      .doc h1 { text-transform:uppercase; letter-spacing:.08em; }`,
+  },
+
+  // ---------------- Rital Damour: Maison du Rital ----------------
+  'rital-damour': {
+    brand: 'Maison du Rital',
+    footer: ['Furniture & Home Design'],
+    head: (c) => `
+      <div class="band">
+        <img class="mr" src="${MAISON_DU_RITAL_LOGO}">
+        <div class="doc">
+          <div class="kicker">${esc(c.branch)}</div>
+          <h1>Order</h1>
+          <div class="no">${esc(c.no)}</div>
+          <div class="meta">${c.date}${c.delivery ? `<br>Delivery ${c.delivery}` : ''}</div>
+        </div>
+      </div>
+      <div class="orn"><span></span><i>◆</i><span></span></div>`,
+    css: `
+      :root { --ink:#3B1A06; --muted:#7A5B45; --accent:#6B3F1F; --gold:#B8894F; --soft:#F6EDE1; --line:#E8D9C4; --th-bg:transparent; --th-fg:#6B3F1F; --due-bg:#4A2610; --due-fg:#EBCB9A;
+              --body: "Avenir Next", Avenir, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+              --display: "Cormorant Garamond", Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif; }
+      .band { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(100deg,#D9C2A4 0%,#E6D3B9 45%,#EADBC5 100%); border-radius:10px; padding:10px 22px 10px 10px; }
+      .mr { height:128px; border-radius:6px; display:block; }
+      .band .doc .kicker { font-family:var(--body); text-transform:uppercase; letter-spacing:.28em; font-size:9.5px; color:var(--muted); }
+      .band .doc h1 { font-family:var(--display); font-weight:600; font-size:34px; letter-spacing:.04em; color:var(--ink); margin:2px 0 0; }
+      .band .doc .no { color:var(--accent); font-family:var(--display); font-size:19px; font-weight:700; letter-spacing:.06em; }
+      .orn { display:flex; align-items:center; gap:10px; margin:12px 60px 2px; color:var(--gold); }
+      .orn span { flex:1; height:1px; background:var(--gold); } .orn i { font-style:normal; font-size:10px; }
+      .box { background:var(--soft); border-left:2px solid var(--gold); border-radius:0 6px 6px 0; }
+      .box h3, .notes h3 { font-family:var(--body); letter-spacing:.24em; color:var(--gold); }
+      .box b { font-family:var(--display); font-size:15px; }
+      table.items th { border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); letter-spacing:.2em; font-weight:600; }
+      table.items td b { font-family:var(--display); font-size:14.5px; }
+      td.ph img, .noph { border-radius:3px; border:1px solid var(--line); }
+      .k { color:var(--gold); }
+      table.tot tr.big td { font-family:var(--display); font-size:17px; border-top:1px solid var(--gold); }
+      table.tot tr.due td { font-family:var(--display); font-size:15px; letter-spacing:.02em; }
+      .sign div { border-top-color:var(--gold); }
+      .foot { color:var(--muted); letter-spacing:.14em; text-transform:uppercase; font-size:8.5px; border-top-color:var(--gold); }`,
+  },
+
+  // ---------------- Zaatar Beirut: Gallery Zaatar ----------------
+  'zaatar-beirut': {
+    brand: 'Gallery Zaatar',
+    footer: ['Ain El Remmaneh, Beirut', 'Delivery to all Lebanon', '@zaatarfurniturelb'],
+    head: (c) => `
+      <div class="stripe"></div>
+      <div class="top">
+        <div class="zl">${GALLERY_ZAATAR_LOGO_SVG}</div>
+        <div class="doc">
+          <h1>ORDER</h1>
+          <div class="no">${esc(c.no)}</div>
+          <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
+        </div>
+      </div>`,
+    css: `
+      :root { --ink:#1F1F1F; --muted:#5C5C5C; --accent:#C1272D; --soft:#F4F4F4; --line:#E4E4E4; --th-bg:#1F1F1F; --th-fg:#fff; --due-bg:#C1272D; --due-fg:#fff;
+              --body: "Century Gothic", "Avenir Next", Futura, Poppins, "TeX Gyre Adventor", -apple-system, Helvetica, Arial, sans-serif; --display: var(--body); }
+      .stripe { height:7px; background:var(--accent); border-bottom:3px solid var(--ink); margin-bottom:14px; }
+      .top { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line); }
+      .zl svg { width:205px; height:auto; display:block; }
+      .doc { background:var(--accent); color:#fff; padding:10px 16px 11px; border-radius:2px; min-width:150px; }
+      .doc h1 { color:#fff; font-size:24px; letter-spacing:.18em; }
+      .doc .no { color:#fff; font-size:16px; }
+      .doc .meta { color:#FBE4E5; }
+      .box { border-radius:0; border-top:3px solid var(--accent); }
+      table.items th:first-child { border-left:4px solid var(--accent); }
+      td.ph img, .noph { border-radius:0; }
+      table.tot tr.big td { border-top-color:var(--accent); }`,
+  },
+};
+
+export const themeFor = (branchId: string) => THEMES[branchId] ?? THEMES['rital-aramoun'];
+
 export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: Record<string, string>): string {
+  const theme = themeFor(order.branch_id);
+  const brand = order.branch?.brand || theme.brand;
   const items = order.items ?? [];
   const prices = priv?.item_prices ?? {};
   const cur = priv?.currency ?? 'USD';
   const t = totals(items, prices, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
-  const brand = order.branch?.brand ?? 'Rital Furniture';
-  const isRital = /rital/i.test(brand);
 
   const rows = items
     .map((it, i) => {
@@ -39,56 +155,47 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
     .join('');
 
   const line = (label: string, v: string, cls = '') => `<tr class="${cls}"><td>${label}</td><td>${v}</td></tr>`;
+  const foot = [brand, order.branch?.name, order.branch?.phone, ...theme.footer].filter(Boolean).map(esc).join(' · ');
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   @page { size: A4; margin: 14mm 12mm; }
   * { box-sizing: border-box; }
-  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #231D1D; font-size: 11.5px; margin: 0; }
-  .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #8C1C21; padding-bottom: 12px; }
-  .logo svg { width: 120px; height: 40px; display: block; }
-  .brand { font-weight: 800; letter-spacing: .14em; color: #8C1C21; font-size: 17px; margin-top: 6px; }
-  .tag { color: #7B7777; font-size: 10.5px; margin-top: 2px; }
+  body { font-family: var(--body); color: var(--ink); font-size: 11.5px; margin: 0; }
   .doc { text-align: right; }
-  .doc h1 { margin: 0; font-size: 22px; letter-spacing: .08em; color: #231D1D; }
-  .doc .no { font-size: 15px; font-weight: 700; color: #8C1C21; margin-top: 4px; }
-  .doc .meta { color: #6F6866; margin-top: 4px; line-height: 1.5; }
+  .doc h1 { margin: 0; font-family: var(--display); font-size: 22px; color: var(--ink); }
+  .doc .no { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+  .doc .meta { color: var(--muted); margin-top: 4px; line-height: 1.5; }
   .boxes { display: flex; gap: 12px; margin: 14px 0; }
-  .box { flex: 1; background: #F6F2F1; border-radius: 8px; padding: 10px 12px; }
-  .box h3 { margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; color: #8C1C21; text-transform: uppercase; }
+  .box { flex: 1; background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+  .box h3, .notes h3 { margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
   .box div { line-height: 1.55; }
   table.items { width: 100%; border-collapse: collapse; }
-  table.items th { background: #8C1C21; color: #fff; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
-  table.items td { border-bottom: 1px solid #ECE5E3; padding: 8px 6px; vertical-align: top; }
+  table.items th { background: var(--th-bg); color: var(--th-fg); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
+  table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
-  td.n { width: 22px; color: #7B7777; }
+  td.n { width: 22px; color: var(--muted); }
   td.ph { width: 76px; }
-  td.ph img, .noph { width: 70px; height: 56px; object-fit: cover; border-radius: 5px; background: #F6F2F1; display: block; }
+  td.ph img, .noph { width: 70px; height: 56px; object-fit: cover; border-radius: 5px; background: var(--soft); display: block; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
-  .det { color: #6F6866; margin-top: 3px; line-height: 1.5; } .k { color: #8C1C21; font-weight: 600; }
+  .det { color: var(--muted); margin-top: 3px; line-height: 1.5; } .k { color: var(--accent); font-weight: 600; }
   .sum { display: flex; justify-content: space-between; gap: 18px; margin-top: 14px; page-break-inside: avoid; }
-  .notes { flex: 1; color: #6F6866; line-height: 1.55; }
-  .notes h3 { margin: 0 0 4px; font-size: 10px; letter-spacing: .12em; color: #8C1C21; text-transform: uppercase; }
+  .notes { flex: 1; color: var(--muted); line-height: 1.55; }
   table.tot { width: 250px; border-collapse: collapse; }
   table.tot td { padding: 4px 0; } table.tot td:last-child { text-align: right; font-weight: 600; }
-  table.tot tr.big td { border-top: 2px solid #231D1D; padding-top: 7px; font-size: 14px; font-weight: 800; }
-  table.tot tr.due td { background: #F8EDED; color: #8C1C21; font-weight: 800; font-size: 13px; padding: 6px 8px; }
+  table.tot tr.big td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 14px; font-weight: 800; }
+  table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 13px; padding: 6px 8px; }
   .sign { display: flex; gap: 40px; margin-top: 34px; page-break-inside: avoid; }
-  .sign div { flex: 1; border-top: 1px solid #231D1D; padding-top: 5px; color: #6F6866; font-size: 10.5px; }
-  .foot { margin-top: 22px; text-align: center; color: #7B7777; font-size: 10px; border-top: 1px solid #ECE5E3; padding-top: 8px; }
+  .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 5px; color: var(--muted); font-size: 10.5px; }
+  .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  ${theme.css}
 </style></head><body>
-  <div class="top">
-    <div>
-      ${isRital ? `<div class="logo">${RITAL_LOGO_SVG}</div>` : ''}
-      <div class="brand">${esc(brand.toUpperCase())}</div>
-      <div class="tag">${isRital ? 'Everything your home deserves · ' : ''}${esc(order.branch?.name ?? '')}</div>
-    </div>
-    <div class="doc">
-      <h1>ORDER</h1>
-      <div class="no">${esc(order.order_no ?? 'Not synced yet')}</div>
-      <div class="meta">Date: ${shortDate(new Date(order.created_at))}${order.delivery_date ? `<br>Delivery: ${dayOnly(order.delivery_date)}` : ''}</div>
-    </div>
-  </div>
+  ${theme.head({
+    no: order.order_no ?? 'Not synced yet',
+    date: shortDate(new Date(order.created_at)),
+    delivery: order.delivery_date ? dayOnly(order.delivery_date) : '',
+    branch: order.branch?.name ?? '',
+  })}
 
   <div class="boxes">
     <div class="box"><h3>Client</h3><div>
@@ -125,7 +232,6 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
   </div>
 
   <div class="sign"><div>Client signature</div><div>For ${esc(brand)}</div></div>
-  <div class="foot">${esc(brand)} · ${esc(order.branch?.name ?? '')}${order.branch?.phone ? ` · ${esc(order.branch.phone)}` : ''}${isRital ? ' · @rital.furniture' : ''}</div>
+  <div class="foot">${foot}</div>
 </body></html>`;
 }
-

@@ -19,8 +19,8 @@ create table public.branches (
 
 insert into public.branches (id, name, brand, short, phone, sort) values
   ('rital-aramoun', 'Rital Aramoun', 'Rital Furniture', 'RA', '+961 71 392 086', 1),
-  ('rital-damour',  'Rital Damour',  'Rital Furniture', 'RD', '+961 71 392 086', 2),
-  ('zaatar-beirut', 'Zaatar Beirut', 'Zaatar',          'ZB', null,              3);
+  ('rital-damour',  'Rital Damour',  'Maison du Rital', 'RD', '+961 71 392 086', 2),
+  ('zaatar-beirut', 'Zaatar Beirut', 'Gallery Zaatar',  'ZB', '+961 71 860 894', 3);
 
 -- ---------- people ----------
 create table public.profiles (
