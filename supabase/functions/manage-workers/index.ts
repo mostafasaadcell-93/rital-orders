@@ -12,7 +12,24 @@ const cors = {
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const cleanUsername = (u: unknown) => String(u ?? '').trim().toLowerCase();
+// New projects: SUPABASE_SECRET_KEYS = {"default": "sb_secret_..."}. Older projects: SUPABASE_SERVICE_ROLE_KEY.
+function secretKey(): string {
+  const raw = Deno.env.get('SUPABASE_SECRET_KEYS');
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, string>;
+      const k = keys['default'] ?? Object.values(keys)[0];
+      if (k) return k;
+    } catch {
+      // fall through to the legacy key
+    }
+  }
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!legacy) throw new Error('No secret key available to the function');
+  return legacy;
+}
+
+const cleanUsername =(u: unknown) => String(u ?? '').trim().toLowerCase();
 const usernameOk = (u: string) => /^[a-z0-9][a-z0-9._-]{2,23}$/.test(u);
 const pinOk = (p: unknown) => /^\d{6}$/.test(String(p ?? ''));
 const nameOk = (n: unknown) => String(n ?? '').trim().length >= 2;
@@ -22,7 +39,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { error: 'POST only' });
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  const admin = createClient(url, secretKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
