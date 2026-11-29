@@ -1,9 +1,9 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ItemsView } from '@/components/order-bits';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
-import { deleteOrder, fetchEvents, fetchOrder, fetchPrivate, ownerRelease, ownerSetStatus, useLive } from '@/lib/api';
+import { computeMoney, deleteOrder, deletePayment, fetchEvents, fetchOrder, fetchPayments, fetchPrivate, ownerRelease, ownerSetStatus, useLive } from '@/lib/api';
 import { dayOnly, money, totals, when } from '@/lib/format';
 import { discardFromOutbox, useOutbox } from '@/lib/outbox';
 import { shareOrderPdf } from '@/lib/pdf';
@@ -37,8 +37,8 @@ export default function OwnerOrder() {
   const waitingJob = useOutbox().find((j) => j.draft.id === id);
 
   const load = useCallback(async () => {
-    const [order, priv, events] = await Promise.all([fetchOrder(id), fetchPrivate(id), fetchEvents(id)]);
-    return { order, priv, events };
+    const [order, priv, events, payments] = await Promise.all([fetchOrder(id), fetchPrivate(id), fetchEvents(id), fetchPayments(id)]);
+    return { order, priv, events, payments };
   }, [id]);
   const live = useLive(load, [id], `order-${id}`);
   const [busy, setBusy] = useState<string | null>(null);
@@ -49,10 +49,17 @@ export default function OwnerOrder() {
   useEffect(() => {
     if (!stillWaiting) void reload();
   }, [stillWaiting, reload]);
+  // coming back from "Record payment"
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
 
   const order = live.data?.order ?? null;
   const priv = live.data?.priv ?? null;
   const events = live.data?.events ?? [];
+  const payments = live.data?.payments ?? [];
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -99,6 +106,8 @@ export default function OwnerOrder() {
 
   const cur = priv?.currency ?? 'USD';
   const t = totals(order.items ?? [], priv?.item_prices ?? {}, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
+  const m = computeMoney(order, priv, payments);
+  const fullyPaid = m.total > 0 && m.balance <= 0;
 
   return (
     <ScrollView
@@ -110,7 +119,7 @@ export default function OwnerOrder() {
       <LiveStatus order={order} />
 
       <View style={st.actions}>
-        <Btn title="📄 PDF for client" style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv))} />
+        <Btn title="📄 PDF for client" style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
         <Btn title="✏️ Edit" kind="ghost" style={{ flex: 0.6 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
       </View>
 
@@ -154,7 +163,31 @@ export default function OwnerOrder() {
           {priv?.delivery_fee ? <Row k="Delivery" v={money(priv.delivery_fee, cur)} /> : null}
           <Row k="Total" v={money(t.total, cur)} strong />
           <Row k={`Deposit${priv?.payment_method ? ` (${priv.payment_method})` : ''}`} v={money(priv?.deposit ?? 0, cur)} />
-          <Row k="Balance due" v={money(t.balance, cur)} strong wine />
+          {payments.map((p) => (
+            <Row
+              key={p.id}
+              k={`${p.method ?? 'Payment'} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}`}
+              v={money(p.amount, cur)}
+              onLongPress={async () => {
+                if (await confirm('Remove this payment?', `${money(p.amount, cur)} from ${when(p.paid_at)} will be deleted.`, 'Remove', true))
+                  run(`pay-${p.id}`, () => deletePayment(p.id));
+              }}
+            />
+          ))}
+          {fullyPaid ? (
+            <View style={st.paid}>
+              <Text style={st.paidText}>✓ Fully paid{m.balance < 0 ? ` (overpaid ${money(-m.balance, cur)})` : ''}</Text>
+            </View>
+          ) : (
+            <Row k="Balance due" v={money(m.balance, cur)} strong wine />
+          )}
+          {!fullyPaid ? (
+            <View style={[st.actions, { marginTop: 12, marginBottom: 0 }]}>
+              <Btn title="＋ Record payment" kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
+              <Btn title="Paid in full" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />
+            </View>
+          ) : null}
+          {payments.length ? <Text style={[st.muted, { marginTop: 8 }]}>Long-press a payment to remove it.</Text> : null}
         </Card>
       </Section>
 
@@ -253,12 +286,15 @@ function Timeline({ events }: { events: OrderEvent[] }) {
   );
 }
 
-function Row({ k, v, strong, wine }: { k: string; v: string; strong?: boolean; wine?: boolean }) {
+function Row({ k, v, strong, wine, onLongPress }: { k: string; v: string; strong?: boolean; wine?: boolean; onLongPress?: () => void }) {
   return (
-    <View style={[st.row, strong && { borderTopWidth: 1, borderTopColor: C.line, marginTop: 4, paddingTop: 8 }]}>
-      <Text style={[st.rowK, strong && { fontWeight: '800', color: wine ? C.wine : C.ink }]}>{k}</Text>
+    <Pressable
+      onLongPress={onLongPress}
+      disabled={!onLongPress}
+      style={[st.row, strong && { borderTopWidth: 1, borderTopColor: C.line, marginTop: 4, paddingTop: 8 }]}>
+      <Text style={[st.rowK, strong && { fontWeight: '800', color: wine ? C.wine : C.ink }, { flex: 1, paddingRight: 8 }]}>{k}</Text>
       <Text style={[st.rowV, strong && { fontWeight: '800', color: wine ? C.wine : C.ink }]}>{v}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -281,5 +317,7 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   rowK: { fontSize: 15, color: C.muted },
   rowV: { fontSize: 15, color: C.ink, fontWeight: '600' },
+  paid: { backgroundColor: '#E2F4E9', borderRadius: 8, padding: 10, marginTop: 8 },
+  paidText: { color: '#1E7A43', fontWeight: '800', fontSize: 15 },
 });
 

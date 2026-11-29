@@ -123,7 +123,7 @@ export const THEMES: Record<string, Theme> = {
 
 export const themeFor = (branchId: string) => THEMES[branchId] ?? THEMES['rital-aramoun'];
 
-export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: Record<string, string>): string {
+export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: Record<string, string>, paidAfterDeposit = 0): string {
   const theme = themeFor(order.branch_id);
   const brand = order.branch?.brand || theme.brand;
   const items = order.items ?? [];
@@ -227,7 +227,10 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
       ${priv?.delivery_fee ? line('Delivery', money(priv.delivery_fee, cur)) : ''}
       ${line('Total', money(t.total, cur), 'big')}
       ${line('Deposit paid', money(priv?.deposit ?? 0, cur))}
-      ${line('Balance due', money(t.balance, cur), 'due')}
+      ${paidAfterDeposit ? line('Later payments', money(paidAfterDeposit, cur)) : ''}
+      ${t.balance - paidAfterDeposit <= 0.001 && t.total > 0
+        ? line('Paid in full', '✓', 'due')
+        : line('Balance due', money(t.balance - paidAfterDeposit, cur), 'due')}
     </table>
   </div>
 

@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { photoUrls } from './photos';
 import { orderSheetHtml } from './pdf-template';
-import type { Order, OrderPrivate } from './types';
+import type { Order, OrderPayment, OrderPrivate } from './types';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function toBase64(buf: ArrayBuffer): string {
@@ -42,10 +42,10 @@ async function inlinePhotos(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-export async function shareOrderPdf(order: Order, priv: OrderPrivate | null) {
+export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, payments: OrderPayment[] = []) {
   const paths = (order.items ?? []).map((i) => i.photos[0]).filter((p): p is string => !!p);
   const photos = await inlinePhotos(paths);
-  const html = orderSheetHtml(order, priv, photos);
+  const html = orderSheetHtml(order, priv, photos, payments.reduce((s, p) => s + p.amount, 0));
 
   if (Platform.OS === 'web') {
     // desktop browser: open the sheet and let "Save as PDF" do the rest

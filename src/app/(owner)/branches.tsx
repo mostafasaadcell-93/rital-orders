@@ -10,7 +10,7 @@ import type { Branch } from '@/lib/types';
 
 export default function Branches() {
   const router = useRouter();
-  const { profile, branchId, setBranch, signOut } = useAuth();
+  const { profile, branchId, setBranch } = useAuth();
   const [branches, setBranches] = useState<Branch[]>(cachedBranches);
   const [err, setErr] = useState<string | null>(null);
 
@@ -49,8 +49,9 @@ export default function Branches() {
         </Pressable>
       ))}
       <View style={{ marginTop: 24, gap: 10 }}>
+        <Btn title="🔔 Activity (all branches)" kind="ghost" onPress={() => router.push('/activity')} />
         <Btn title="👥 Manage workers" kind="ghost" onPress={() => router.push('/workers')} />
-        <Btn title="Log out" kind="soft" onPress={signOut} />
+        <Btn title="👤 My account & password" kind="soft" onPress={() => router.push('/account')} />
       </View>
     </ScrollView>
   );

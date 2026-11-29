@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { LiveEventsProvider } from '@/lib/live-events';
 import { outboxJobs, syncOutbox } from '@/lib/outbox';
 import { C } from '@/lib/theme';
 
@@ -30,7 +31,7 @@ function Gate() {
   }
 
   return (
-    <>
+    <LiveEventsProvider>
       {isOwner ? <OwnerSync /> : null}
       <Stack
         screenOptions={{
@@ -54,7 +55,7 @@ function Gate() {
           <Stack.Screen name="(worker)" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
-    </>
+    </LiveEventsProvider>
   );
 }
 

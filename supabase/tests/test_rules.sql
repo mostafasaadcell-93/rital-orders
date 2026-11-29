@@ -87,3 +87,20 @@ update orders set status='in_stock', delivered_at=null, taken_by=null, taken_at=
 select 'owner sees prices' as t, item_prices, deposit from order_private;
 select 'history' as t, e.kind, p.full_name from order_events e left join profiles p on p.id=e.by_user
  where order_id='11111111-1111-1111-1111-111111111111' order by e.id;
+
+-- ===== 0003: payments are owner-only, events remember the previous taker =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into order_payments (order_id, amount, method) values ('11111111-1111-1111-1111-111111111111', 300, 'Cash');
+select 'owner sees payments' as t, count(*) from order_payments;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select 'ali sees payments (must be 0)' as t, count(*) from order_payments;
+do $$ begin
+  begin insert into order_payments (order_id, amount) values ('11111111-1111-1111-1111-111111111111', 1);
+    raise exception 'FAIL: worker added a payment';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: worker cannot add payments'; end;
+end $$;
+select 'ali takes again' as t, order_no from take_order('11111111-1111-1111-1111-111111111111');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update orders set taken_by = null, taken_at = null where id = '11111111-1111-1111-1111-111111111111';
+select 'released event remembers ali' as t, kind, (prev_taker = '00000000-0000-0000-0000-0000000000b1') as was_ali
+  from order_events where order_id = '11111111-1111-1111-1111-111111111111' order by id desc limit 1;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
-import type { Branch, Order, OrderEvent, OrderPrivate, OrderStatus, Profile } from './types';
+import type { ActivityItem, Branch, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
 
 const ORDER_SELECT =
   '*, items:order_items(*), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
@@ -197,4 +197,84 @@ export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: 
   }, deps);
 
   return { data, error, reload, refreshing, pullToRefresh };
+}
+
+// ---------- payments (owner only) ----------
+export async function fetchPayments(orderId: string): Promise<OrderPayment[]> {
+  const { data, error } = await supabase
+    .from('order_payments')
+    .select('id, order_id, amount, method, note, paid_at')
+    .eq('order_id', orderId)
+    .order('paid_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((p) => ({ ...p, amount: Number(p.amount) })) as OrderPayment[];
+}
+export async function addPayment(orderId: string, amount: number, method: string | null, note: string | null) {
+  const { error } = await supabase.from('order_payments').insert({ order_id: orderId, amount, method, note });
+  if (error) throw error;
+}
+export async function deletePayment(id: number) {
+  const { error } = await supabase.from('order_payments').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Money per order for one branch: what's owed after deposit + payments
+export type Money = { total: number; paid: number; balance: number };
+export async function fetchBranchMoney(branchId: string, orders: Order[]): Promise<Record<string, Money>> {
+  const [privRes, payRes] = await Promise.all([
+    supabase.from('order_private').select('*, orders!inner(branch_id)').eq('orders.branch_id', branchId),
+    supabase.from('order_payments').select('order_id, amount, orders!inner(branch_id)').eq('orders.branch_id', branchId),
+  ]);
+  if (privRes.error) throw privRes.error;
+  if (payRes.error) throw payRes.error;
+  const paidExtra: Record<string, number> = {};
+  for (const p of payRes.data ?? []) paidExtra[p.order_id] = (paidExtra[p.order_id] ?? 0) + Number(p.amount);
+  const privs = new Map((privRes.data ?? []).map((p) => [p.order_id as string, p]));
+  const out: Record<string, Money> = {};
+  for (const o of orders) {
+    const p = privs.get(o.id);
+    if (!p) continue;
+    const prices = (p.item_prices ?? {}) as Record<string, number>;
+    const subtotal = (o.items ?? []).reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
+    const total = subtotal - Number(p.discount) + Number(p.delivery_fee);
+    const paid = Number(p.deposit) + (paidExtra[o.id] ?? 0);
+    out[o.id] = { total, paid, balance: Math.round((total - paid) * 100) / 100 };
+  }
+  return out;
+}
+
+// ---------- activity (owner) ----------
+export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered'];
+
+export async function fetchActivity(limit = 120): Promise<ActivityItem[]> {
+  const { data, error } = await supabase
+    .from('order_events')
+    .select(
+      'id, kind, at, order_id, by_user, prev_taker, who:profiles(full_name), order:orders(id, order_no, client_name, branch_id, branch:branches(name))',
+    )
+    .order('at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return data as unknown as ActivityItem[];
+}
+
+export async function countUnread(sinceIso: string, myId: string): Promise<number> {
+  const { count, error } = await supabase
+    .from('order_events')
+    .select('id', { count: 'exact', head: true })
+    .gt('at', sinceIso)
+    .in('kind', OWNER_ALERT_KINDS)
+    .or(`by_user.is.null,by_user.neq.${myId}`);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export function computeMoney(order: Order, priv: OrderPrivate | null, payments: OrderPayment[]): Money & { deposit: number; extra: number } {
+  const prices = priv?.item_prices ?? {};
+  const subtotal = (order.items ?? []).reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
+  const total = subtotal - (priv?.discount ?? 0) + (priv?.delivery_fee ?? 0);
+  const deposit = priv?.deposit ?? 0;
+  const extra = payments.reduce((s, p) => s + p.amount, 0);
+  const paid = deposit + extra;
+  return { total, paid, deposit, extra, balance: Math.round((total - paid) * 100) / 100 };
 }

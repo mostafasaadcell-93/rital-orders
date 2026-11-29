@@ -23,6 +23,18 @@ Two workers tapping **Take** at the same moment: exactly one gets it, the other 
 
 The owner can override any of this (urgent changes): set any status, free an order from a worker, edit or delete it.
 
+## In-app notifications (no push needed)
+
+* A live banner slides down when something happens: the owner hears when a worker takes, receives or delivers an order;
+  workers hear about new orders and when the owner changes or frees an order that was theirs.
+* Owner: 🔔 **Activity** page (all branches) with an unread count.
+
+## Payments
+
+* Deposit is set on the order; later payments are recorded with **Record payment** / **Paid in full** (owner only).
+* Orders list shows **💰 Owes $X** / **✓ Paid**, and the **💰 Owed** filter totals what's still owed in the branch.
+* The client PDF shows later payments and the real balance.
+
 ## Offline
 
 * Owner: **Save** writes the order to the phone instantly (photos too). It uploads by itself when the internet is back.
@@ -49,7 +61,7 @@ supabase/tests/                          local tests of the rules
 | # | Step | Where |
 |---|---|---|
 | 1 | Create a free project | supabase.com → New project |
-| 2 | Run `supabase/migrations/0001_init.sql` | Dashboard → SQL Editor |
+| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
 | 3 | Create the owner login (email + password, tick *Auto Confirm*) | Dashboard → Authentication → Users → Add user |
 | 4 | Edit + run `supabase/setup_owner.sql` (owner email + name) | SQL Editor |
 | 5 | Deploy the worker function: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase functions deploy manage-workers` | your PC terminal |

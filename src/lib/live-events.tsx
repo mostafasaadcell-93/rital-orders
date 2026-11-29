@@ -1,0 +1,175 @@
+// In-app notifications (no push, works in Expo Go): listens to every new order event
+// and shows a banner to whoever should know about it.
+//   Owner  -> a worker took / received / delivered an order
+//   Worker -> a new order arrived, or the owner changed / freed an order that was his
+import { useRouter } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from './auth';
+import { supabase } from './supabase';
+import { C, R } from './theme';
+import type { OrderEvent } from './types';
+
+type Toast = { id: number; icon: string; title: string; body: string; href: string };
+
+type Brief = {
+  id: string;
+  order_no: string | null;
+  client_name: string;
+  title: string;
+  taken_by: string | null;
+  taker: { full_name: string } | null;
+  branch: { name: string } | null;
+};
+
+let nextToastId = 0;
+const Ctx = createContext<{ tick: number }>({ tick: 0 });
+// `tick` goes up on every event, so screens (like the owner's 🔔 badge) can refresh.
+export const useLiveTick = () => useContext(Ctx).tick;
+
+async function brief(orderId: string): Promise<Brief | null> {
+  const { data } = await supabase
+    .from('orders')
+    .select('id, order_no, client_name, title, taken_by, taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name)')
+    .eq('id', orderId)
+    .maybeSingle();
+  return (data as unknown as Brief) ?? null;
+}
+
+function ownerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
+  const who = o.taker?.full_name ?? 'A worker';
+  const href = `/order/${o.id}`;
+  if (ev.kind === 'taken') return { icon: '👷', title: `${who} took ${o.order_no}`, body: `${o.client_name} · ${o.branch?.name ?? ''}`, href };
+  if (ev.kind === 'in_stock') return { icon: '📦', title: `${o.order_no} is in stock`, body: `Received by ${who} · ${o.client_name}`, href };
+  if (ev.kind === 'delivered') return { icon: '✅', title: `${o.order_no} delivered`, body: `${who} · ${o.client_name}`, href };
+  return null;
+}
+
+function workerToast(ev: OrderEvent, o: Brief, me: string): Omit<Toast, 'id'> | null {
+  const href = `/job/${o.id}`;
+  if (ev.kind === 'created') return { icon: '🆕', title: `New order ${o.order_no ?? ''}`, body: `${o.branch?.name ?? ''} · ${o.title}`, href };
+  const wasMine = o.taken_by === me || ev.prev_taker === me;
+  if (!wasMine) return null;
+  if (ev.kind === 'released') return { icon: '⚠️', title: `${o.order_no} was taken off you`, body: 'The owner freed this order.', href };
+  if (ev.kind === 'taken') return { icon: '⚠️', title: `${o.order_no} moved to another worker`, body: o.taker?.full_name ?? '', href };
+  if (ev.kind === 'edited') return { icon: '✏️', title: `${o.order_no} was edited`, body: 'The owner changed this order. Check the details.', href };
+  if (ev.kind === 'pending' || ev.kind === 'in_stock' || ev.kind === 'delivered') {
+    const label = ev.kind === 'pending' ? 'Pending' : ev.kind === 'in_stock' ? 'In Stock' : 'Delivered';
+    return { icon: '⚠️', title: `${o.order_no} set to ${label}`, body: 'The owner changed the status.', href };
+  }
+  return null;
+}
+
+export function LiveEventsProvider({ children }: { children: ReactNode }) {
+  const { session, profile } = useAuth();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [tick, setTick] = useState(0);
+  const [queue, setQueue] = useState<Toast[]>([]);
+  const [slide] = useState(() => new Animated.Value(-160));
+  const toast = queue[0] ?? null;
+
+  const push = useCallback((t: Omit<Toast, 'id'>) => {
+    nextToastId += 1;
+    const id = nextToastId;
+    setQueue((q) => [...q, { ...t, id }]);
+  }, []);
+
+  const closing = useRef(false);
+  const close = useCallback(() => {
+    if (closing.current) return; // tapped ✕ while it was already closing
+    closing.current = true;
+    Animated.timing(slide, { toValue: -160, duration: 200, useNativeDriver: true }).start(() => {
+      closing.current = false;
+      setQueue((q) => q.slice(1));
+    });
+  }, [slide]);
+
+  // show the first banner in the queue for 4.5 seconds, then the next one
+  const currentId = toast?.id;
+  useEffect(() => {
+    if (!currentId) return;
+    slide.setValue(-160);
+    Animated.spring(slide, { toValue: 0, useNativeDriver: true, friction: 9 }).start();
+    const t = setTimeout(close, 4500);
+    return () => clearTimeout(t);
+  }, [currentId, slide, close]);
+
+  const me = session ? profile?.id : undefined;
+  const role = profile?.role;
+
+  useEffect(() => {
+    if (!me || !role) return;
+    const ch = supabase
+      .channel(`events-${me}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_events' }, async (payload) => {
+        const ev = payload.new as OrderEvent;
+        setTick((n) => n + 1);
+        if (!ev.order_id || ev.by_user === me) return; // never tell people about their own actions
+        const o = await brief(ev.order_id);
+        if (!o) return;
+        const t = role === 'owner' ? ownerToast(ev, o) : workerToast(ev, o, me);
+        if (t) push(t);
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me, role, push]);
+
+
+  return (
+    <Ctx.Provider value={{ tick }}>
+      {children}
+      {toast ? (
+        <Animated.View pointerEvents="box-none" style={[st.wrap, { top: insets.top + 6, transform: [{ translateY: slide }] }]}>
+          <Pressable
+            style={({ pressed }) => [st.card, pressed && { opacity: 0.9 }]}
+            onPress={() => {
+              const href = toast.href;
+              close();
+              router.push(href as never);
+            }}>
+            <Text style={st.icon}>{toast.icon}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={st.title} numberOfLines={1}>
+                {toast.title}
+              </Text>
+              {toast.body ? (
+                <Text style={st.body} numberOfLines={2}>
+                  {toast.body}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable onPress={close} hitSlop={12}>
+              <Text style={st.x}>✕</Text>
+            </Pressable>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+    </Ctx.Provider>
+  );
+}
+
+const st = StyleSheet.create({
+  wrap: { position: 'absolute', left: 10, right: 10, zIndex: 1000 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: C.ink,
+    borderRadius: R.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  icon: { fontSize: 24 },
+  title: { color: C.white, fontWeight: '800', fontSize: 15 },
+  body: { color: '#D9CFCD', fontSize: 13, marginTop: 2 },
+  x: { color: '#9E9391', fontSize: 15, fontWeight: '700', paddingLeft: 4 },
+});

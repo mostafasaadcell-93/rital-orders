@@ -69,7 +69,25 @@ export type OrderEvent = {
   id: number;
   kind: string;
   at: string;
+  order_id?: string;
+  by_user?: string | null;
+  prev_taker?: string | null;
   who?: { full_name: string } | null;
+};
+
+// payments after the deposit (owner only)
+export type OrderPayment = {
+  id: number;
+  order_id: string;
+  amount: number;
+  method: string | null;
+  note: string | null;
+  paid_at: string;
+};
+
+// one line of the owner's Activity page
+export type ActivityItem = OrderEvent & {
+  order: { id: string; order_no: string | null; client_name: string; branch_id: string; branch: { name: string } | null } | null;
 };
 
 // ---------- the form the owner fills (also what the offline outbox stores) ----------

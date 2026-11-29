@@ -1,15 +1,16 @@
-import { Redirect, Stack, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
-import { cachedBranches, fetchBranchOrders, useLive } from '@/lib/api';
+import { cachedBranches, fetchBranchMoney, fetchBranchOrders, useLive, type Money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { when } from '@/lib/format';
+import { money, when } from '@/lib/format';
 import { useOutbox } from '@/lib/outbox';
+import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
 import type { Order, OrderStatus } from '@/lib/types';
 
-type Filter = 'all' | OrderStatus;
+type Filter = 'all' | OrderStatus | 'owed';
 
 export default function Orders() {
   const router = useRouter();
@@ -19,22 +20,44 @@ export default function Orders() {
   const [q, setQ] = useState('');
   const live = useLive(() => (branchId ? fetchBranchOrders(branchId) : Promise.resolve([] as Order[])), [branchId], `owner-${branchId}`);
   const waiting = useOutbox().filter((j) => j.draft.branch_id === branchId);
+  const unread = useUnread();
 
   const orders = useMemo(() => live.data ?? [], [live.data]);
+
+  // money per order (owner only): refreshed with the list and when coming back to this screen
+  const [cash, setCash] = useState<Record<string, Money>>({});
+  const loadCash = useCallback(() => {
+    if (!branchId || !live.data) return;
+    fetchBranchMoney(branchId, live.data)
+      .then(setCash)
+      .catch(() => {});
+  }, [branchId, live.data]);
+  useEffect(() => {
+    loadCash();
+  }, [loadCash]);
+  useFocusEffect(loadCash);
+  const owes = useCallback((o: Order) => (cash[o.id]?.balance ?? 0) > 0.001, [cash]);
+
   const counts = useMemo(() => {
-    const c = { all: orders.length, pending: 0, in_stock: 0, delivered: 0 };
-    orders.forEach((o) => c[o.status]++);
+    const c = { all: orders.length, pending: 0, in_stock: 0, delivered: 0, owed: 0, owedSum: 0 };
+    orders.forEach((o) => {
+      c[o.status]++;
+      if (owes(o)) {
+        c.owed++;
+        c.owedSum += cash[o.id].balance;
+      }
+    });
     return c;
-  }, [orders]);
+  }, [orders, owes, cash]);
 
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return orders.filter(
       (o) =>
-        (filter === 'all' || o.status === filter) &&
+        (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
         (!s || `${o.order_no} ${o.client_name} ${o.title} ${o.taker?.full_name ?? ''}`.toLowerCase().includes(s)),
     );
-  }, [orders, filter, q]);
+  }, [orders, filter, q, owes]);
 
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
@@ -51,9 +74,19 @@ export default function Orders() {
             </Pressable>
           ),
           headerRight: () => (
-            <Pressable onPress={() => router.push('/workers')} hitSlop={10}>
-              <Text style={st.headBtn}>👥</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Pressable onPress={() => router.push('/activity')} hitSlop={10}>
+                <Text style={st.headBtn}>🔔</Text>
+                {unread ? (
+                  <View style={st.badge}>
+                    <Text style={st.badgeText}>{unread > 99 ? '99+' : unread}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable onPress={() => router.push('/workers')} hitSlop={10}>
+                <Text style={st.headBtn}>👥</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -83,8 +116,16 @@ export default function Orders() {
                 { value: 'pending', label: `Pending ${counts.pending}` },
                 { value: 'in_stock', label: `In Stock ${counts.in_stock}` },
                 { value: 'delivered', label: `Delivered ${counts.delivered}` },
+                { value: 'owed', label: `💰 Owed ${counts.owed}` },
               ]}
             />
+            {filter === 'owed' && counts.owed ? (
+              <View style={st.owedBox}>
+                <Text style={st.owedText}>
+                  {counts.owed} order{counts.owed === 1 ? '' : 's'} still owe <Text style={{ fontWeight: '900' }}>{money(counts.owedSum)}</Text>
+                </Text>
+              </View>
+            ) : null}
             <View style={{ height: 14 }} />
           </View>
         }
@@ -95,7 +136,9 @@ export default function Orders() {
             <Loading />
           )
         }
-        renderItem={({ item: o }) => <OrderRow o={o} thumb={thumbs[o.items?.[0]?.photos[0] ?? '']} onPress={() => router.push(`/order/${o.id}`)} />}
+        renderItem={({ item: o }) => (
+          <OrderRow o={o} cash={cash[o.id]} thumb={thumbs[o.items?.[0]?.photos[0] ?? '']} onPress={() => router.push(`/order/${o.id}`)} />
+        )}
       />
       <View style={st.fabWrap}>
         <Btn title="＋ New order" big onPress={() => router.push('/order/new')} />
@@ -104,7 +147,7 @@ export default function Orders() {
   );
 }
 
-function OrderRow({ o, thumb, onPress }: { o: Order; thumb?: string; onPress: () => void }) {
+function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?: string; onPress: () => void }) {
   const first = o.items?.[0]?.photos[0];
   return (
     <Card onPress={onPress}>
@@ -129,6 +172,19 @@ function OrderRow({ o, thumb, onPress }: { o: Order; thumb?: string; onPress: ()
             )}
             <Text style={st.meta}>{when(o.updated_at)}</Text>
           </View>
+          {cash && cash.total > 0 ? (
+            <View style={{ marginTop: 6 }}>
+              {cash.balance > 0.001 ? (
+                <Tag
+                  text={`💰 Owes ${money(cash.balance)}`}
+                  color={o.status === 'delivered' ? C.white : '#8A5A00'}
+                  bg={o.status === 'delivered' ? C.danger : '#FDF1D8'}
+                />
+              ) : (
+                <Tag text="✓ Paid" color="#1E7A43" bg="#E2F4E9" />
+              )}
+            </View>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -137,6 +193,8 @@ function OrderRow({ o, thumb, onPress }: { o: Order; thumb?: string; onPress: ()
 
 const st = StyleSheet.create({
   headBtn: { color: C.wine, fontWeight: '700', fontSize: 15, paddingHorizontal: 4 },
+  badge: { position: 'absolute', top: -6, right: -8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { color: C.white, fontSize: 11, fontWeight: '800' },
   search: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, marginBottom: 12, color: C.ink },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   no: { fontWeight: '800', color: C.wine, fontSize: 14, letterSpacing: 0.5 },
@@ -145,5 +203,7 @@ const st = StyleSheet.create({
   meta: { fontSize: 12, color: C.muted },
   waiting: { backgroundColor: '#FFFBF2', borderColor: '#F1D9A6' },
   waitTitle: { fontWeight: '800', color: '#8A5A00', marginBottom: 2 },
+  owedBox: { backgroundColor: '#FDF1D8', borderRadius: R.md, padding: 12, marginTop: 12 },
+  owedText: { color: '#8A5A00', fontSize: 15, fontWeight: '600' },
   fabWrap: { position: 'absolute', left: 16, right: 16, bottom: 28 },
 });
