@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 import { Btn, Card, Field, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
+import { say } from '@/lib/dialog';
 
 export default function Account() {
   const { session, profile, signOut } = useAuth();
@@ -12,18 +13,18 @@ export default function Account() {
   const [busy, setBusy] = useState(false);
 
   async function change() {
-    if (pw.length < 8) return Alert.alert('Password', 'Use at least 8 characters.');
-    if (pw !== pw2) return Alert.alert('Password', 'The two passwords are not the same.');
+    if (pw.length < 8) return say('Password', 'Use at least 8 characters.');
+    if (pw !== pw2) return say('Password', 'The two passwords are not the same.');
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
     if (error) {
       const m = /different from the old/i.test(error.message) ? 'That is already your password.' : friendlyError(error);
-      return Alert.alert('Could not change it', m);
+      return say('Could not change it', m);
     }
     setPw('');
     setPw2('');
-    Alert.alert('Done ✅', 'Your password was changed. Use the new one next time you log in.');
+    say('Done ✅', 'Your password was changed. Use the new one next time you log in.');
   }
 
   return (

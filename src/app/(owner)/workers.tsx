@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner, Btn, Card, Empty, Field, Loading, Section, Tag } from '@/components/ui';
 import { fetchWorkers, manageWorkers } from '@/lib/api';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Profile } from '@/lib/types';
+import { say } from '@/lib/dialog';
 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
 
@@ -36,13 +37,13 @@ export default function Workers() {
     try {
       const u = username.trim().toLowerCase();
       await manageWorkers({ action: 'create', full_name: name.trim(), username: u, pin });
-      Alert.alert('Worker added ✅', `Send these to ${name.trim()}:\n\nUsername: ${u}\nPIN: ${pin}`);
+      say('Worker added ✅', `Send these to ${name.trim()}:\n\nUsername: ${u}\nPIN: ${pin}`);
       setName('');
       setUsername('');
       setPin(randomPin());
       await load();
     } catch (e) {
-      Alert.alert('Could not add', friendlyError(e));
+      say('Could not add', friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -52,10 +53,10 @@ export default function Workers() {
     setBusy(w.id);
     try {
       await manageWorkers({ action: 'update', id: w.id, ...body });
-      if (done) Alert.alert('Done', done);
+      if (done) say('Done', done);
       await load();
     } catch (e) {
-      Alert.alert('Could not update', friendlyError(e));
+      say('Could not update', friendlyError(e));
     } finally {
       setBusy(null);
     }

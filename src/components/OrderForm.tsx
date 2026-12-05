@@ -1,11 +1,12 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { money, num } from '@/lib/format';
 import { pickPhotos } from '@/lib/photos';
 import { C, R } from '@/lib/theme';
 import type { DraftItem, DraftOrder } from '@/lib/types';
 import { Banner, Btn, Chips, Field, Photo, Section, usePhotoUrls } from './ui';
+import { say } from '@/lib/dialog';
 
 export const newItem = (): DraftItem => ({
   id: Crypto.randomUUID(),
@@ -62,7 +63,13 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
   // autosave every change (half a second after typing stops)
   useEffect(() => {
     if (saved.current) return;
-    const t = setTimeout(() => localStorage.setItem(autosaveKey, JSON.stringify(d)), 500);
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(autosaveKey, JSON.stringify(d));
+      } catch {
+        // storage full (web): skip the autosave, the form itself keeps working
+      }
+    }, 500);
     return () => clearTimeout(t);
   }, [d, autosaveKey]);
 
@@ -86,7 +93,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
           items: x.items.map((it) => (it.id === itemId ? { ...it, photos: [...it.photos, ...uris.map((u) => ({ localUri: u }))] } : it)),
         }));
     } catch (e) {
-      Alert.alert('Photo', (e as Error).message);
+      say('Photo', (e as Error).message);
     } finally {
       setAdding(null);
     }
@@ -128,7 +135,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
   }
   function fail(m: string) {
     setErr(m);
-    Alert.alert('Almost there', m);
+    say('Almost there', m);
   }
 
   return (

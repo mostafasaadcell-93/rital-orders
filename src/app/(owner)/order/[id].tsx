@@ -1,6 +1,6 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ItemsView } from '@/components/order-bits';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
 import { computeMoney, deleteOrder, deletePayment, fetchEvents, fetchOrder, fetchPayments, fetchPrivate, ownerRelease, ownerSetStatus, useLive } from '@/lib/api';
@@ -10,6 +10,7 @@ import { shareOrderPdf } from '@/lib/pdf';
 import { friendlyError } from '@/lib/supabase';
 import { C, R, STATUS } from '@/lib/theme';
 import type { Order, OrderEvent, OrderStatus } from '@/lib/types';
+import { ask, say } from '@/lib/dialog';
 
 const EVENT_TEXT: Record<string, string> = {
   created: 'Order created',
@@ -21,15 +22,7 @@ const EVENT_TEXT: Record<string, string> = {
   edited: 'Order edited',
 };
 
-function confirm(title: string, msg: string, ok: string, danger = false): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n\n${msg}`));
-  return new Promise((res) =>
-    Alert.alert(title, msg, [
-      { text: 'Cancel', style: 'cancel', onPress: () => res(false) },
-      { text: ok, style: danger ? 'destructive' : 'default', onPress: () => res(true) },
-    ]),
-  );
-}
+const confirm = ask;
 
 export default function OwnerOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -67,7 +60,7 @@ export default function OwnerOrder() {
       await fn();
       await live.reload();
     } catch (e) {
-      Alert.alert('Could not do that', friendlyError(e));
+      say('Could not do that', friendlyError(e));
     } finally {
       setBusy(null);
     }

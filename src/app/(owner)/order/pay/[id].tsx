@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner, Btn, Card, Chips, Field, Loading } from '@/components/ui';
 import { addPayment, computeMoney, fetchOrder, fetchPayments, fetchPrivate } from '@/lib/api';
 import { money, num } from '@/lib/format';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Order } from '@/lib/types';
+import { ask, say } from '@/lib/dialog';
 
 const METHODS = ['Cash', 'Whish', 'OMT', 'Card', 'Bank transfer'];
 
@@ -35,14 +36,9 @@ export default function RecordPayment() {
 
   async function save() {
     const a = num(amount);
-    if (a <= 0) return Alert.alert('Amount', 'Enter how much the client paid.');
+    if (a <= 0) return say('Amount', 'Enter how much the client paid.');
     if (m && a > m.balance + 0.001) {
-      const ok = await new Promise<boolean>((res) =>
-        Alert.alert('More than the balance', `The balance is ${money(m.balance)}. Record ${money(a)} anyway?`, [
-          { text: 'Cancel', style: 'cancel', onPress: () => res(false) },
-          { text: 'Record', onPress: () => res(true) },
-        ]),
-      );
+      const ok = await ask('More than the balance', `The balance is ${money(m.balance)}. Record ${money(a)} anyway?`, 'Record');
       if (!ok) return;
     }
     setBusy(true);
@@ -50,7 +46,7 @@ export default function RecordPayment() {
       await addPayment(id, Math.round(a * 100) / 100, method || null, note.trim() || null);
       router.back();
     } catch (e) {
-      Alert.alert('Could not save', friendlyError(e));
+      say('Could not save', friendlyError(e));
     } finally {
       setBusy(false);
     }

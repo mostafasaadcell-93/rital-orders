@@ -13,7 +13,12 @@ export type Job = { draft: DraftOrder; orderCreated: boolean; savedAt: string; l
 const KEY = 'ro.outbox';
 const listeners = new Set<() => void>();
 
+// If the browser's small storage is full (web app + many photos), keep jobs in memory
+// so nothing crashes; they still upload while the app is open.
+let memoryJobs: Job[] | null = null;
+
 function read(): Job[] {
+  if (memoryJobs) return memoryJobs;
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Job[];
   } catch {
@@ -21,7 +26,12 @@ function read(): Job[] {
   }
 }
 function write(jobs: Job[]) {
-  localStorage.setItem(KEY, JSON.stringify(jobs));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(jobs));
+    memoryJobs = null;
+  } catch {
+    memoryJobs = jobs;
+  }
   listeners.forEach((l) => l());
 }
 function updateJob(id: string, fn: (j: Job) => Job) {

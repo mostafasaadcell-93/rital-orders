@@ -1,8 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { say } from '@/lib/dialog';
 
 export const BUCKET = 'order-photos';
 
@@ -29,7 +30,7 @@ export async function pickPhotos(source: 'camera' | 'library'): Promise<string[]
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Camera', 'Allow camera access in Settings to take photos.');
+      say('Camera', 'Allow camera access in Settings to take photos.');
       return [];
     }
     result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
