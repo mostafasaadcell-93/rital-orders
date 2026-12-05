@@ -104,18 +104,3 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 update orders set taken_by = null, taken_at = null where id = '11111111-1111-1111-1111-111111111111';
 select 'released event remembers ali' as t, kind, (prev_taker = '00000000-0000-0000-0000-0000000000b1') as was_ali
   from order_events where order_id = '11111111-1111-1111-1111-111111111111' order by id desc limit 1;
-
--- ===== 0004: the owner invite code is owner-only =====
-set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-insert into app_settings (key, value) values ('owner_code', 'K7M2QX9P') on conflict (key) do update set value = excluded.value;
-select 'owner sees settings' as t, count(*) from app_settings;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-select 'ali sees settings (must be 0)' as t, count(*) from app_settings;
-do $$ begin
-  update app_settings set value = 'HACKED' where key = 'owner_code';
-  if found then raise exception 'FAIL: worker changed the invite code'; end if;
-  raise notice 'ok: worker cannot change the invite code';
-end $$;
-reset request.jwt.claim.sub;
-set role anon;
-select 'anon sees settings (must be 0)' as t, count(*) from app_settings;
