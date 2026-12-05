@@ -135,10 +135,10 @@ export async function fetchWorkers(): Promise<Profile[]> {
   if (error) throw error;
   return data as Profile[];
 }
-export async function manageWorkers(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke('manage-workers', { body });
+// Calls an Edge Function and surfaces its own error message ("Wrong invite code", ...)
+async function invokeFn(name: string, body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke(name, { body });
   if (error) {
-    // the function's own message is inside the response
     const ctx = (error as { context?: Response }).context;
     if (ctx && typeof ctx.json === 'function') {
       const j = await ctx.json().catch(() => null);
@@ -147,6 +147,27 @@ export async function manageWorkers(body: Record<string, unknown>) {
     throw error;
   }
   return data;
+}
+export const manageWorkers = (body: Record<string, unknown>) => invokeFn('manage-workers', body);
+
+// ---------- owners: sign-up with invite code ----------
+export const ownerSignup = (body: { full_name: string; email: string; password: string; code: string }) => invokeFn('owner-signup', body);
+
+export async function fetchOwnerSettings(): Promise<{ code: string | null; max: number; owners: number }> {
+  const [set, cnt] = await Promise.all([
+    supabase.from('app_settings').select('key, value').in('key', ['owner_code', 'max_owners']),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'owner').eq('active', true),
+  ]);
+  if (set.error) throw set.error;
+  const get = (k: string) => set.data?.find((r) => r.key === k)?.value;
+  return { code: get('owner_code') ?? null, max: parseInt(get('max_owners') ?? '3', 10) || 3, owners: cnt.count ?? 0 };
+}
+
+export async function setOwnerCode(code: string | null) {
+  const { error } = code
+    ? await supabase.from('app_settings').upsert({ key: 'owner_code', value: code })
+    : await supabase.from('app_settings').delete().eq('key', 'owner_code');
+  if (error) throw error;
 }
 
 // ---------- live updates ----------

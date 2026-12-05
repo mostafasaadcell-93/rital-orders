@@ -1,16 +1,56 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
-import { Btn, Card, Field, Section } from '@/components/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Banner, Btn, Card, Field, Section } from '@/components/ui';
+import { fetchOwnerSettings, setOwnerCode } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
-import { say } from '@/lib/dialog';
+import { ask, say } from '@/lib/dialog';
 
 export default function Account() {
   const { session, profile, signOut } = useAuth();
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [busy, setBusy] = useState(false);
+  const [owners, setOwners] = useState<{ code: string | null; max: number; owners: number } | null>(null);
+  const [codeBusy, setCodeBusy] = useState(false);
+
+  const loadOwners = useCallback(() => {
+    fetchOwnerSettings()
+      .then(setOwners)
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    loadOwners();
+  }, [loadOwners]);
+
+  async function newCode() {
+    // 8 characters, no look-alikes (0/O, 1/I)
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code = Array.from({ length: 8 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+    setCodeBusy(true);
+    try {
+      await setOwnerCode(code);
+      loadOwners();
+    } catch (e) {
+      say('Could not save', friendlyError(e));
+    } finally {
+      setCodeBusy(false);
+    }
+  }
+
+  async function closeSignup() {
+    if (!(await ask('Close owner sign-up?', 'The current code stops working. Nobody new can create an owner account until you make a new code.', 'Close it'))) return;
+    setCodeBusy(true);
+    try {
+      await setOwnerCode(null);
+      loadOwners();
+    } catch (e) {
+      say('Could not save', friendlyError(e));
+    } finally {
+      setCodeBusy(false);
+    }
+  }
 
   async function change() {
     if (pw.length < 8) return say('Password', 'Use at least 8 characters.');
@@ -36,6 +76,33 @@ export default function Account() {
           <Text style={st.role}>👑 Owner</Text>
         </Card>
 
+        <Section title={`Owners${owners ? ` · ${owners.owners} of ${owners.max}` : ''}`}>
+          <Card>
+            {owners?.code ? (
+              <>
+                <Text style={st.codeLabel}>Owner invite code</Text>
+                <Text style={st.code} selectable>
+                  {owners.code}
+                </Text>
+                <Text style={st.hint}>
+                  Give it only to the other owners. On the owner login they tap “New owner? Create an account”.
+                </Text>
+              </>
+            ) : (
+              <Text style={st.hint}>Owner sign-up is closed. Make a code to let another owner create an account.</Text>
+            )}
+            {owners && owners.owners >= owners.max ? (
+              <View style={{ marginTop: 10 }}>
+                <Banner tone="warn" text={`All ${owners.max} owner places are used, so the code won't create more accounts.`} />
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <Btn title={owners?.code ? 'New code' : 'Make a code'} kind="soft" busy={codeBusy} onPress={newCode} style={{ flex: 1 }} />
+              {owners?.code ? <Btn title="Close sign-up" kind="ghost" onPress={closeSignup} style={{ flex: 1 }} /> : null}
+            </View>
+          </Card>
+        </Section>
+
         <Section title="Change password">
           <Field label="New password" value={pw} onChangeText={setPw} secureTextEntry placeholder="At least 8 characters" textContentType="newPassword" />
           <Field label="Repeat new password" value={pw2} onChangeText={setPw2} secureTextEntry placeholder="Same again" textContentType="newPassword" />
@@ -53,5 +120,7 @@ const st = StyleSheet.create({
   name: { fontSize: 20, fontWeight: '800', color: C.ink },
   email: { fontSize: 15, color: C.muted, marginTop: 2 },
   role: { fontSize: 14, color: C.wine, fontWeight: '700', marginTop: 8 },
-  hint: { fontSize: 13, color: C.muted, marginTop: 8 },
+  hint: { fontSize: 13, color: C.muted, marginTop: 8, lineHeight: 19 },
+  codeLabel: { fontSize: 13, color: C.muted, fontWeight: '600' },
+  code: { fontSize: 30, fontWeight: '900', letterSpacing: 4, color: C.wine, marginTop: 4 },
 });
