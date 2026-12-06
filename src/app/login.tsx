@@ -8,6 +8,7 @@ import { C } from '@/lib/theme';
 export default function Login() {
   const { role = 'worker' } = useLocalSearchParams<{ role?: string }>();
   const isOwner = role === 'owner';
+  const isEmployee = role === 'employee';
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,10 +27,10 @@ export default function Login() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: isOwner ? 'Owner login' : 'Worker login' }} />
+      <Stack.Screen options={{ title: isOwner ? 'Owner login' : isEmployee ? 'Employee login' : 'Worker login' }} />
       <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 26, fontWeight: '800', color: C.ink, marginBottom: 6 }}>
-          {isOwner ? 'Welcome back 👑' : 'Ready to work 🔧'}
+          {isOwner ? 'Welcome back 👑' : isEmployee ? 'Welcome 🧾' : 'Ready to work 🔧'}
         </Text>
         <Text style={{ color: C.muted, marginBottom: 24, fontSize: 15 }}>
           {isOwner ? 'Log in with your owner email and password.' : 'Log in with the username and 6-digit PIN the owner gave you.'}

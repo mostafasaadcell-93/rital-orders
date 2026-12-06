@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchLogo } from '@/components/order-bits';
@@ -25,6 +25,8 @@ export default function Branches() {
     router.replace('/orders');
   }
 
+  if (profile?.role === 'employee') return <Redirect href="/orders" />;
+
   return (
     <ScrollView contentContainerStyle={{ padding: 20 }} contentInsetAdjustmentBehavior="automatic">
       <View style={{ alignItems: 'center', marginVertical: 12 }}>
@@ -50,7 +52,7 @@ export default function Branches() {
       ))}
       <View style={{ marginTop: 24, gap: 10 }}>
         <Btn title="🔔 Activity (all branches)" kind="ghost" onPress={() => router.push('/activity')} />
-        <Btn title="👥 Manage workers" kind="ghost" onPress={() => router.push('/workers')} />
+        <Btn title="👥 Team (workers & employees)" kind="ghost" onPress={() => router.push('/workers')} />
         <Btn title="👤 My account & password" kind="soft" onPress={() => router.push('/account')} />
       </View>
     </ScrollView>

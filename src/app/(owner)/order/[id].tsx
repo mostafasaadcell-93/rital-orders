@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ItemsView } from '@/components/order-bits';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
 import { computeMoney, deleteOrder, deletePayment, fetchEvents, fetchOrder, fetchPayments, fetchPrivate, ownerRelease, ownerSetStatus, useLive } from '@/lib/api';
 import { dayOnly, money, totals, when } from '@/lib/format';
 import { discardFromOutbox, useOutbox } from '@/lib/outbox';
@@ -27,6 +28,7 @@ const confirm = ask;
 export default function OwnerOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const isOwner = useAuth().profile?.role === 'owner'; // employees can't delete
   const waitingJob = useOutbox().find((j) => j.draft.id === id);
 
   const load = useCallback(async () => {
@@ -218,6 +220,7 @@ export default function OwnerOrder() {
               />
             ) : null}
           </View>
+{isOwner ? (
           <Btn
             title="Delete order"
             kind="danger"
@@ -231,6 +234,7 @@ export default function OwnerOrder() {
                 });
             }}
           />
+          ) : null}
         </Card>
       </Section>
     </ScrollView>

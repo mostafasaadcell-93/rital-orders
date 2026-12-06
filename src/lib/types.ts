@@ -1,4 +1,4 @@
-export type Role = 'owner' | 'worker';
+export type Role = 'owner' | 'employee' | 'worker';
 export type OrderStatus = 'pending' | 'in_stock' | 'delivered';
 
 export type Profile = {
@@ -7,6 +7,7 @@ export type Profile = {
   username: string | null;
   role: Role;
   active: boolean;
+  branch_id: string | null; // employees only: the one branch they work in
 };
 
 export type Branch = {

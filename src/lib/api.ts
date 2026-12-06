@@ -126,11 +126,12 @@ export async function deleteOrder(order: Order) {
 }
 
 // ---------- workers (owner) ----------
+// the owner's team: workers + employees
 export async function fetchWorkers(): Promise<Profile[]> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, username, role, active')
-    .eq('role', 'worker')
+    .select('id, full_name, username, role, active, branch_id')
+    .in('role', ['worker', 'employee'])
     .order('full_name');
   if (error) throw error;
   return data as Profile[];

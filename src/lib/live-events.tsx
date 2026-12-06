@@ -109,7 +109,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         if (!ev.order_id || ev.by_user === me) return; // never tell people about their own actions
         const o = await brief(ev.order_id);
         if (!o) return;
-        const t = role === 'owner' ? ownerToast(ev, o) : workerToast(ev, o, me);
+        const t = role === 'worker' ? workerToast(ev, o, me) : ownerToast(ev, o); // owners + employees
         if (t) push(t);
       })
       .subscribe();

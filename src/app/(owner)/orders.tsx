@@ -14,7 +14,8 @@ type Filter = 'all' | OrderStatus | 'owed';
 
 export default function Orders() {
   const router = useRouter();
-  const { branchId } = useAuth();
+  const { branchId, profile, signOut } = useAuth();
+  const isEmployee = profile?.role === 'employee';
   const branch = cachedBranches().find((b) => b.id === branchId);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
@@ -68,11 +69,12 @@ export default function Orders() {
       <Stack.Screen
         options={{
           title: branch?.name ?? 'Orders',
-          headerLeft: () => (
-            <Pressable onPress={() => router.replace('/branches')} hitSlop={10}>
-              <Text style={st.headBtn}>⇄ Branch</Text>
-            </Pressable>
-          ),
+          headerLeft: () =>
+            isEmployee ? null : (
+              <Pressable onPress={() => router.replace('/branches')} hitSlop={10}>
+                <Text style={st.headBtn}>⇄ Branch</Text>
+              </Pressable>
+            ),
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <Pressable onPress={() => router.push('/activity')} hitSlop={10}>
@@ -83,9 +85,15 @@ export default function Orders() {
                   </View>
                 ) : null}
               </Pressable>
-              <Pressable onPress={() => router.push('/workers')} hitSlop={10}>
-                <Text style={st.headBtn}>👥</Text>
-              </Pressable>
+              {isEmployee ? (
+                <Pressable onPress={signOut} hitSlop={10}>
+                  <Text style={st.headBtn}>Log out</Text>
+                </Pressable>
+              ) : (
+                <Pressable onPress={() => router.push('/workers')} hitSlop={10}>
+                  <Text style={st.headBtn}>👥</Text>
+                </Pressable>
+              )}
             </View>
           ),
         }}

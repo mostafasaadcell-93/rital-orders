@@ -20,6 +20,9 @@ export default function RootLayout() {
 function Gate() {
   const { ready, session, profile } = useAuth();
   const isOwner = !!session && profile?.role === 'owner' && profile.active;
+  // employees use the owner screens, locked to their own branch
+  const isEmployee = !!session && profile?.role === 'employee' && profile.active && !!profile.branch_id;
+  const isManager = isOwner || isEmployee;
   const isWorker = !!session && profile?.role === 'worker' && profile.active;
 
   if (!ready) {
@@ -32,7 +35,7 @@ function Gate() {
 
   return (
     <LiveEventsProvider>
-      {isOwner ? <OwnerSync /> : null}
+      {isManager ? <OwnerSync /> : null}
       <Stack
         screenOptions={{
           headerTransparent: false,
@@ -44,11 +47,11 @@ function Gate() {
           contentStyle: { backgroundColor: C.bg },
         }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Protected guard={!isOwner && !isWorker}>
+        <Stack.Protected guard={!isManager && !isWorker}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ title: 'Log in' }} />
         </Stack.Protected>
-        <Stack.Protected guard={isOwner}>
+        <Stack.Protected guard={isManager}>
           <Stack.Screen name="(owner)" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={isWorker}>

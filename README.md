@@ -3,12 +3,14 @@
 Order tracking app for **Rital Furniture** (Aramoun, Damour) and **Zaatar Beirut**.
 One app, two roles:
 
-| | Owner 👑 | Worker 🔧 |
-|---|---|---|
-| Logs in with | email + password | username + 6-digit PIN (made by the owner) |
-| Sees | one branch at a time (Rital Aramoun / Rital Damour / Zaatar Beirut) | all 3 branches together, each order tagged with its branch |
-| Does | creates orders (client, items, photos, custom size/color, prices), watches status live, makes the client PDF, fixes mistakes | takes an order (locks it), marks **Received**, then **Delivered** |
-| Prices, client phone/address | yes | **never**, blocked in the database, not just hidden |
+| | Owner 👑 | Employee 🧾 | Worker 🔧 |
+|---|---|---|---|
+| Logs in with | email + password | username + 6-digit PIN | username + 6-digit PIN |
+| Branches | all 3 (switches) | **only his branch** (set by the owner) | all 3 together |
+| Orders | create, edit, PDF, payments | same, in his branch | take → received → delivered |
+| Prices, client phone, payments | yes | yes, his branch only | **never** |
+| Change status / free from worker | yes | yes, his branch | — |
+| Delete orders, manage team | yes | no | no |
 
 ## Order life cycle
 
@@ -61,7 +63,7 @@ supabase/tests/                          local tests of the rules
 | # | Step | Where |
 |---|---|---|
 | 1 | Create a free project | supabase.com → New project |
-| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
+| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` and `0005_employees.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
 | 3 | Create the owner login (email + password, tick *Auto Confirm*) | Dashboard → Authentication → Users → Add user |
 | 4 | Edit + run `supabase/setup_owner.sql` (owner email + name) | SQL Editor |
 | 5 | Deploy the worker function: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase functions deploy manage-workers` | your PC terminal |

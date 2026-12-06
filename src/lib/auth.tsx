@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, username, role, active')
+      .select('id, full_name, username, role, active, branch_id')
       .eq('id', s.user.id)
       .maybeSingle();
     if (data) {
@@ -90,9 +90,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
   }, [setBranch]);
 
+  // employees are locked to their own branch, whatever was picked before
+  const effectiveBranch = profile?.role === 'employee' ? profile.branch_id : branchId;
   const value = useMemo(
-    () => ({ ready, session, profile, profileError, branchId, setBranch, signOut }),
-    [ready, session, profile, profileError, branchId, setBranch, signOut],
+    () => ({ ready, session, profile, profileError, branchId: effectiveBranch, setBranch, signOut }),
+    [ready, session, profile, profileError, effectiveBranch, setBranch, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -104,3 +104,50 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 update orders set taken_by = null, taken_at = null where id = '11111111-1111-1111-1111-111111111111';
 select 'released event remembers ali' as t, kind, (prev_taker = '00000000-0000-0000-0000-0000000000b1') as was_ali
   from order_events where order_id = '11111111-1111-1111-1111-111111111111' order by id desc limit 1;
+
+-- ===== 0005: employees are locked to their branch =====
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-0000000000e1','dana@workers'), ('00000000-0000-0000-0000-0000000000e2','zein@workers');
+insert into profiles (id, full_name, username, role, active, branch_id) values
+  ('00000000-0000-0000-0000-0000000000e1','Dana Aramoun','dana','employee',true,'rital-aramoun'),
+  ('00000000-0000-0000-0000-0000000000e2','Zein Zaatar','zein','employee',true,'zaatar-beirut');
+set role authenticated;
+
+-- Dana (Rital Aramoun)
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
+select 'dana sees branches of orders (must be only rital-aramoun)' as t, string_agg(distinct branch_id, ',') from orders;
+select 'dana sees aramoun prices (must be 1)' as t, count(*) from order_private;
+select 'dana sees aramoun payments (must be >=1)' as t, count(*) from order_payments;
+insert into orders (id, branch_id, client_name, title) values ('55555555-5555-5555-5555-555555555555','rital-aramoun','Dana client','Dana order');
+insert into order_private (order_id, item_prices, deposit) values ('55555555-5555-5555-5555-555555555555','{}',100);
+select 'dana created' as t, order_no from orders where id='55555555-5555-5555-5555-555555555555';
+do $$ begin
+  begin insert into orders (branch_id, client_name, title) values ('zaatar-beirut','X','Y');
+    raise exception 'FAIL: employee created order in another branch';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: dana cannot create in Zaatar'; end;
+  begin update orders set branch_id='zaatar-beirut' where id='55555555-5555-5555-5555-555555555555';
+    raise exception 'FAIL: employee moved order to another branch';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: dana cannot move order to another branch'; end;
+  update orders set status='delivered' where id='22222222-2222-2222-2222-222222222222';
+  if found then raise exception 'FAIL: employee changed another branch'; end if;
+  raise notice 'ok: dana cannot touch Zaatar orders';
+  delete from orders where id='55555555-5555-5555-5555-555555555555';
+  if found then raise exception 'FAIL: employee deleted an order'; end if;
+  raise notice 'ok: dana cannot delete';
+  begin perform take_order('55555555-5555-5555-5555-555555555555'); raise exception 'FAIL: employee took order';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: employees cannot take orders'; end;
+end $$;
+update orders set status='in_stock' where id='55555555-5555-5555-5555-555555555555';
+select 'dana urgent status change' as t, status from orders where id='55555555-5555-5555-5555-555555555555';
+
+-- Zein (Zaatar) cannot see Dana's order or its prices
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';
+select 'zein sees aramoun orders (must be 0)' as t, count(*) from orders where branch_id='rital-aramoun';
+select 'zein sees aramoun prices (must be 0)' as t, count(*) from order_private p join orders o on o.id=p.order_id where o.branch_id='rital-aramoun';
+select 'zein sees zaatar orders (must be 1)' as t, count(*) from orders where branch_id='zaatar-beirut';
+
+-- worker still sees all branches, no prices
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
+select 'sami sees all branches' as t, string_agg(distinct branch_id, ',' order by branch_id) from orders;
+select 'sami sees prices (must be 0)' as t, count(*) from order_private;
+select 'sami takes dana order' as t, order_no from take_order('55555555-5555-5555-5555-555555555555');

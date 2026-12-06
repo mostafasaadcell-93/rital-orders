@@ -1,5 +1,5 @@
-// Supabase Edge Function: the owner creates / edits / disables worker accounts.
-// Workers log in with a username + 6-digit PIN. Behind the scenes each worker is a
+// Supabase Edge Function: the owner creates / edits / disables WORKER and EMPLOYEE accounts.
+// Both log in with a username + 6-digit PIN. Employees are locked to one branch (branch_id). Behind the scenes each worker is a
 // Supabase user with the email "<username>@workers.ritalorders.app" (never emailed).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -53,9 +53,17 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad JSON' }); }
 
-  // 2) create a worker
+  const role = body.role === 'employee' ? 'employee' : 'worker';
+  async function branchOk(b: unknown) {
+    if (typeof b !== 'string' || !b) return false;
+    const { data } = await admin.from('branches').select('id').eq('id', b).maybeSingle();
+    return !!data;
+  }
+
+  // 2) create a worker or an employee
   if (body.action === 'create') {
     const username = cleanUsername(body.username);
+    if (role === 'employee' && !(await branchOk(body.branch_id))) return reply(400, { error: 'Choose the branch for this employee' });
     const fullName = String(body.full_name ?? '').trim();
     if (!nameOk(fullName)) return reply(400, { error: 'Enter the full name' });
     if (!usernameOk(username)) return reply(400, { error: 'Username: 3-24 letters or numbers, no spaces' });
@@ -68,12 +76,13 @@ Deno.serve(async (req) => {
       email: `${username}@${WORKER_DOMAIN}`,
       password: String(body.pin),
       email_confirm: true,
-      user_metadata: { full_name: fullName, username },
+      user_metadata: { full_name: fullName, username, role },
     });
     if (error || !created.user) return reply(400, { error: error?.message ?? 'Could not create user' });
 
     const { error: pErr } = await admin.from('profiles').insert({
-      id: created.user.id, full_name: fullName, username, role: 'worker', active: true,
+      id: created.user.id, full_name: fullName, username, role, active: true,
+      branch_id: role === 'employee' ? body.branch_id : null,
     });
     if (pErr) {
       await admin.auth.admin.deleteUser(created.user.id);
@@ -82,11 +91,11 @@ Deno.serve(async (req) => {
     return reply(200, { ok: true, id: created.user.id });
   }
 
-  // 3) update a worker: name, PIN, active on/off
+  // 3) update a worker / employee: name, PIN, active on/off, employee's branch
   if (body.action === 'update') {
     const id = String(body.id ?? '');
     const { data: target } = await admin.from('profiles').select('id, role').eq('id', id).maybeSingle();
-    if (!target || target.role !== 'worker') return reply(404, { error: 'Worker not found' });
+    if (!target || (target.role !== 'worker' && target.role !== 'employee')) return reply(404, { error: 'Account not found' });
 
     const patch: Record<string, unknown> = {};
     if (body.full_name !== undefined) {
@@ -94,6 +103,11 @@ Deno.serve(async (req) => {
       patch.full_name = String(body.full_name).trim();
     }
     if (body.active !== undefined) patch.active = !!body.active;
+    if (body.branch_id !== undefined) {
+      if (target.role !== 'employee') return reply(400, { error: 'Only employees have a branch' });
+      if (!(await branchOk(body.branch_id))) return reply(400, { error: 'Unknown branch' });
+      patch.branch_id = body.branch_id;
+    }
     if (Object.keys(patch).length) {
       const { error } = await admin.from('profiles').update(patch).eq('id', id);
       if (error) return reply(400, { error: error.message });

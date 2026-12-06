@@ -1,26 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
+// Team page (owner only): workers (all branches, no prices) + employees (one branch, full access there)
+import { Redirect, Stack } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Banner, Btn, Card, Empty, Field, Loading, Section, Tag } from '@/components/ui';
-import { fetchWorkers, manageWorkers } from '@/lib/api';
+import { BranchTag } from '@/components/order-bits';
+import { Banner, Btn, Card, Chips, Empty, Field, Loading, Section, Tag } from '@/components/ui';
+import { cachedBranches, fetchBranches, fetchWorkers, manageWorkers } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { say } from '@/lib/dialog';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
-import type { Profile } from '@/lib/types';
-import { say } from '@/lib/dialog';
+import type { Branch, Profile } from '@/lib/types';
 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
+type Kind = 'worker' | 'employee';
 
-export default function Workers() {
-  const [workers, setWorkers] = useState<Profile[] | null>(null);
+export default function Team() {
+  const { profile } = useAuth();
+  const [team, setTeam] = useState<Profile[] | null>(null);
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches);
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [kind, setKind] = useState<Kind>('worker');
+  const [branchId, setBranchId] = useState<string>('');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [pin, setPin] = useState(randomPin);
   const [busy, setBusy] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null); // employee id whose branch is being changed
 
   const load = useCallback(async () => {
     try {
-      setWorkers(await fetchWorkers());
+      setTeam(await fetchWorkers());
       setErr(null);
     } catch (e) {
       setErr(friendlyError(e));
@@ -28,16 +39,34 @@ export default function Workers() {
   }, []);
   useEffect(() => {
     fetchWorkers()
-      .then(setWorkers)
+      .then(setTeam)
       .catch((e) => setErr(friendlyError(e)));
+    fetchBranches()
+      .then(setBranches)
+      .catch(() => {});
   }, []);
 
+  const branchName = useCallback((id: string | null) => branches.find((b) => b.id === id)?.name ?? 'No branch', [branches]);
+  const employees = useMemo(() => (team ?? []).filter((p) => p.role === 'employee'), [team]);
+  const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker'), [team]);
+
+  if (profile?.role !== 'owner') return <Redirect href="/orders" />;
+
   async function add() {
+    if (kind === 'employee' && !branchId) return say('Branch', 'Choose which branch this employee works in.');
     setBusy('add');
     try {
       const u = username.trim().toLowerCase();
-      await manageWorkers({ action: 'create', full_name: name.trim(), username: u, pin });
-      say('Worker added ✅', `Send these to ${name.trim()}:\n\nUsername: ${u}\nPIN: ${pin}`);
+      await manageWorkers({
+        action: 'create',
+        role: kind,
+        branch_id: kind === 'employee' ? branchId : undefined,
+        full_name: name.trim(),
+        username: u,
+        pin,
+      });
+      const where = kind === 'employee' ? `\nBranch: ${branchName(branchId)}` : '';
+      say(`${kind === 'employee' ? 'Employee' : 'Worker'} added ✅`, `Send these to ${name.trim()}:\n\nUsername: ${u}\nPIN: ${pin}${where}`);
       setName('');
       setUsername('');
       setPin(randomPin());
@@ -49,11 +78,12 @@ export default function Workers() {
     }
   }
 
-  async function update(w: Profile, body: Record<string, unknown>, done?: string) {
-    setBusy(w.id);
+  async function update(p: Profile, body: Record<string, unknown>, done?: string) {
+    setBusy(p.id);
     try {
-      await manageWorkers({ action: 'update', id: w.id, ...body });
+      await manageWorkers({ action: 'update', id: p.id, ...body });
       if (done) say('Done', done);
+      setMoving(null);
       await load();
     } catch (e) {
       say('Could not update', friendlyError(e));
@@ -61,6 +91,53 @@ export default function Workers() {
       setBusy(null);
     }
   }
+
+  const person = (p: Profile) => (
+    <Card key={p.id} style={!p.active && { opacity: 0.6 }}>
+      <View style={st.head}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.name}>{p.full_name}</Text>
+          <Text style={st.user}>@{p.username}</Text>
+        </View>
+        {p.active ? <Tag text="Active" color="#1E7A43" bg="#E2F4E9" /> : <Tag text="Disabled" />}
+      </View>
+      {p.role === 'employee' ? (
+        <View style={{ marginTop: 10 }}>
+          {moving === p.id ? (
+            <Chips
+              value={p.branch_id ?? ''}
+              onChange={(b) => b !== p.branch_id && update(p, { branch_id: b }, `${p.full_name} now works in ${branchName(b)}.`)}
+              options={branches.map((b) => ({ value: b.id, label: b.name }))}
+            />
+          ) : (
+            <BranchTag id={p.branch_id ?? ''} name={branchName(p.branch_id)} />
+          )}
+        </View>
+      ) : null}
+      <View style={st.btns}>
+        <Btn
+          title="New PIN"
+          kind="soft"
+          style={{ flex: 1 }}
+          busy={busy === p.id}
+          onPress={() => {
+            const n = randomPin();
+            update(p, { pin: n }, `New PIN for ${p.full_name}: ${n}`);
+          }}
+        />
+        {p.role === 'employee' ? (
+          <Btn title={moving === p.id ? 'Cancel' : 'Change branch'} kind="ghost" style={{ flex: 1 }} onPress={() => setMoving(moving === p.id ? null : p.id)} />
+        ) : null}
+        <Btn
+          title={p.active ? 'Disable' : 'Enable'}
+          kind={p.active ? 'ghost' : 'primary'}
+          style={{ flex: 1 }}
+          busy={busy === p.id}
+          onPress={() => update(p, { active: !p.active })}
+        />
+      </View>
+    </Card>
+  );
 
   return (
     <ScrollView
@@ -78,51 +155,68 @@ export default function Workers() {
           }}
         />
       }>
-      <Section title="Add a worker">
+      <Stack.Screen options={{ title: 'Team' }} />
+
+      <Section title="Add to the team">
         <Card>
-          <Field label="Full name" value={name} onChangeText={setName} placeholder="e.g. Ali Hassan" hint="You will see this name when he takes an order." />
+          <Chips<Kind>
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'worker', label: '🔧 Worker' },
+              { value: 'employee', label: '🧾 Employee' },
+            ]}
+          />
+          <Text style={st.explain}>
+            {kind === 'worker'
+              ? 'Stock team: sees orders from all 3 branches (no prices) and takes, receives and delivers them.'
+              : 'Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.'}
+          </Text>
+          {kind === 'employee' ? (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={st.label}>Branch</Text>
+              <Chips value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+            </View>
+          ) : null}
+          <Field label="Full name" value={name} onChangeText={setName} placeholder="e.g. Ali Hassan" hint="Shown on the orders he or she handles." />
           <Field label="Username" value={username} onChangeText={(v) => setUsername(v.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" placeholder="e.g. ali" />
           <Field label="6-digit PIN" value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
-          <Btn title="Add worker" onPress={add} busy={busy === 'add'} disabled={!name.trim() || username.length < 3 || pin.length !== 6} />
+          <Btn
+            title={kind === 'employee' ? 'Add employee' : 'Add worker'}
+            onPress={add}
+            busy={busy === 'add'}
+            disabled={!name.trim() || username.length < 3 || pin.length !== 6 || (kind === 'employee' && !branchId)}
+          />
         </Card>
       </Section>
 
-      <Section title="Workers">
-        {err ? <Banner tone="error" text={err} /> : null}
-        {!workers && !err ? <Loading /> : null}
-        {workers && !workers.length ? <Empty title="No workers yet" text="Add the first one above." /> : null}
-        {workers?.map((w) => (
-          <Card key={w.id} style={!w.active && { opacity: 0.6 }}>
-            <View style={st.head}>
-              <View style={{ flex: 1 }}>
-                <Text style={st.name}>{w.full_name}</Text>
-                <Text style={st.user}>@{w.username}</Text>
-              </View>
-              {w.active ? <Tag text="Active" color="#1E7A43" bg="#E2F4E9" /> : <Tag text="Disabled" />}
-            </View>
-            <View style={st.btns}>
-              <Btn
-                title="New PIN"
-                kind="soft"
-                style={{ flex: 1 }}
-                busy={busy === w.id}
-                onPress={() => {
-                  const p = randomPin();
-                  update(w, { pin: p }, `New PIN for ${w.full_name}: ${p}`);
-                }}
-              />
-              <Btn
-                title={w.active ? 'Disable' : 'Enable'}
-                kind={w.active ? 'ghost' : 'primary'}
-                style={{ flex: 1 }}
-                busy={busy === w.id}
-                onPress={() => update(w, { active: !w.active })}
-              />
-            </View>
-          </Card>
-        ))}
-        <Text style={st.note}>A disabled worker is logged out and can’t see any order. His name stays on the orders he handled.</Text>
-      </Section>
+      {err ? <Banner tone="error" text={err} /> : null}
+      {!team && !err ? <Loading /> : null}
+
+      {team ? (
+        <>
+          <Section title={`Employees (${employees.length})`}>
+            {employees.length ? (
+              branches.map((b) => {
+                const list = employees.filter((e) => e.branch_id === b.id);
+                if (!list.length) return null;
+                return (
+                  <View key={b.id}>
+                    <Text style={st.group}>{b.name}</Text>
+                    {list.map(person)}
+                  </View>
+                );
+              })
+            ) : (
+              <Empty title="No employees yet" text="Add one above and choose the branch." />
+            )}
+          </Section>
+          <Section title={`Workers (${workers.length})`}>
+            {workers.length ? workers.map(person) : <Empty title="No workers yet" />}
+          </Section>
+        </>
+      ) : null}
+      <Text style={st.note}>Disabled accounts are logged out and see nothing. Their name stays on the orders they handled.</Text>
     </ScrollView>
   );
 }
@@ -131,6 +225,9 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   name: { fontSize: 17, fontWeight: '800', color: C.ink },
   user: { fontSize: 14, color: C.muted, marginTop: 2 },
-  btns: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  btns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  explain: { fontSize: 13, color: C.muted, lineHeight: 19, marginTop: 10, marginBottom: 12 },
+  label: { fontSize: 13, fontWeight: '600', color: C.muted, marginBottom: 6 },
+  group: { fontSize: 14, fontWeight: '800', color: C.ink, marginBottom: 8, marginTop: 4 },
   note: { fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 19 },
 });
