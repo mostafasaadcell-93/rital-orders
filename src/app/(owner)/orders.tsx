@@ -9,6 +9,7 @@ import { useOutbox } from '@/lib/outbox';
 import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
 import type { Order, OrderStatus } from '@/lib/types';
+import { titleFromItems } from '@/lib/drafts';
 
 type Filter = 'all' | OrderStatus | 'owed';
 
@@ -111,7 +112,7 @@ export default function Orders() {
               <Card key={j.draft.id} style={st.waiting} onPress={() => router.push(`/order/edit/${j.draft.id}`)}>
                 <Text style={st.waitTitle}>⏳ Waiting for internet</Text>
                 <Text style={st.client}>{j.draft.client_name || 'No name'}</Text>
-                <Text style={st.title}>{j.draft.title}</Text>
+                <Text style={st.title}>{titleFromItems(j.draft.items)}</Text>
                 <Text style={st.meta}>Saved on this phone {when(j.savedAt)} · uploads by itself</Text>
               </Card>
             ))}

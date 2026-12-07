@@ -7,6 +7,7 @@ import { deleteLocalPhoto, uploadLocalPhoto, BUCKET } from './photos';
 import { supabase } from './supabase';
 import { num } from './format';
 import type { DraftOrder } from './types';
+import { titleFromItems } from './drafts';
 
 export type Job = { draft: DraftOrder; orderCreated: boolean; savedAt: string; lastError?: string };
 
@@ -118,7 +119,7 @@ async function syncOne(orderId: string) {
   const orderRow = {
     branch_id: d.branch_id,
     client_name: d.client_name.trim(),
-    title: d.title.trim(),
+    title: titleFromItems(d.items),
     notes: d.notes.trim() || null,
     delivery_date: d.delivery_date || null,
   };

@@ -124,7 +124,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
 
   function submit() {
     if (!d.client_name.trim()) return fail('Enter the client name.');
-    if (!d.title.trim()) return fail('Write a short description of the order.');
     if (!d.items.length) return fail('Add at least one item.');
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(`Item ${unnamed + 1} needs a name.`);
@@ -146,23 +145,17 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
         <Section title="Client">
           <Field label="Client name *" value={d.client_name} onChangeText={(v) => set('client_name', v)} placeholder="Full name" />
           <Field label="🔒 Phone" value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
-          <Field label="🔒 Address" value={d.client_address} onChangeText={(v) => set('client_address', v)} placeholder="Area, street, building" />
+          <Field lines label="🔒 Address" value={d.client_address} onChangeText={(v) => set('client_address', v)} placeholder="Area, street, building" />
         </Section>
 
         <Section title="Order">
-          <Field
-            label="Short description *"
-            value={d.title}
-            onChangeText={(v) => set('title', v)}
-            placeholder="e.g. Perla salon + coffee table"
-            hint="This is what workers see first in their list."
-          />
           <Field
             label="Notes for the stock team"
             value={d.notes}
             onChangeText={(v) => set('notes', v)}
             multiline
             placeholder="Anything the worker should know when packaging"
+            hint="Only the team sees this. It is not printed on the client PDF."
           />
           <Field label="Delivery date" value={d.delivery_date} onChangeText={(v) => set('delivery_date', v)} placeholder="YYYY-MM-DD" />
           <Chips
@@ -254,7 +247,7 @@ function ItemEditor({
           </Pressable>
         ) : null}
       </View>
-      <Field label="Name *" value={item.name} onChangeText={(v) => onChange({ name: v })} placeholder="e.g. Perla Salon" />
+      <Field lines label="Name *" value={item.name} onChangeText={(v) => onChange({ name: v })} placeholder="e.g. Perla Salon" />
       <View style={st.row3}>
         <View style={{ flex: 1.3 }}>
           <Field label="Code" value={item.code} onChangeText={(v) => onChange({ code: v })} autoCapitalize="characters" placeholder="RF-SL-01" />
@@ -266,8 +259,8 @@ function ItemEditor({
           <Field label="🔒 Unit $" value={item.unit_price} onChangeText={(v) => onChange({ unit_price: v })} keyboardType="decimal-pad" placeholder="0" />
         </View>
       </View>
-      <Field label="Color / fabric" value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder="e.g. Beige velvet" />
-      <Field label="Dimensions" value={item.dimensions} onChangeText={(v) => onChange({ dimensions: v })} placeholder="e.g. 240 × 95 × 85 cm" />
+      <Field lines label="Color / fabric" value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder="e.g. Beige velvet" />
+      <Field lines label="Dimensions" value={item.dimensions} onChangeText={(v) => onChange({ dimensions: v })} placeholder="e.g. 240 × 95 × 85 cm" />
       <Field
         label="Special edit for this client"
         value={item.custom_notes}

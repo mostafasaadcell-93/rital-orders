@@ -11,6 +11,8 @@ export const RITAL_LOGO_SVG = `<svg viewBox="0 0 96 32" xmlns="http://www.w3.org
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]!);
+// same, but Enter (new line) typed in the app stays a new line on the PDF
+const escLines = (s: unknown) => esc(String(s ?? '').trim()).replace(/\r?\n/g, '<br>');
 
 type HeadCtx = { no: string; date: string; delivery: string; branch: string };
 type Theme = {
@@ -137,16 +139,16 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
       const unit = prices[it.id] ?? 0;
       const details = [
         it.code && `<span class="k">Code</span> ${esc(it.code)}`,
-        it.color && `<span class="k">Color</span> ${esc(it.color)}`,
-        it.dimensions && `<span class="k">Size</span> ${esc(it.dimensions)}`,
-        it.custom_notes && `<span class="k">Special</span> ${esc(it.custom_notes)}`,
+        it.color && `<span class="k">Color</span> ${escLines(it.color)}`,
+        it.dimensions && `<span class="k">Size</span> ${escLines(it.dimensions)}`,
+        it.custom_notes && `<span class="k">Special</span> ${escLines(it.custom_notes)}`,
       ]
         .filter(Boolean)
         .join('<br>');
       return `<tr>
         <td class="n">${i + 1}</td>
         <td class="ph">${photo ? `<img src="${photo}">` : '<div class="noph"></div>'}</td>
-        <td><b>${esc(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}</td>
+        <td><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}</td>
         <td class="c">${it.qty}</td>
         <td class="r">${money(unit, cur)}</td>
         <td class="r"><b>${money(unit * it.qty, cur)}</b></td>
@@ -207,7 +209,7 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
     <div class="box"><h3>Client</h3><div>
       <b>${esc(order.client_name)}</b>
       ${priv?.client_phone ? `<br>${esc(priv.client_phone)}` : ''}
-      ${priv?.client_address ? `<br>${esc(priv.client_address)}` : ''}
+      ${priv?.client_address ? `<br>${escLines(priv.client_address)}` : ''}
     </div></div>
     <div class="box"><h3>Order</h3><div>
       ${esc(order.title)}
@@ -222,7 +224,6 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
 
   <div class="sum">
     <div class="notes">
-      ${order.notes ? `<h3>Notes</h3>${esc(order.notes).replace(/\n/g, '<br>')}<br><br>` : ''}
       <h3>Terms</h3>
       Delivery dates depend on the factory. Custom sizes and colors are made to order.
       The balance is due on delivery.

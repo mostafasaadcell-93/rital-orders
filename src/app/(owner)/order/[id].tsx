@@ -12,6 +12,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C, R, STATUS } from '@/lib/theme';
 import type { Order, OrderEvent, OrderStatus } from '@/lib/types';
 import { ask, say } from '@/lib/dialog';
+import { titleFromItems } from '@/lib/drafts';
 
 const EVENT_TEXT: Record<string, string> = {
   created: 'Order created',
@@ -75,7 +76,7 @@ export default function OwnerOrder() {
         <Banner tone="warn" text="⏳ Saved on this phone. It uploads by itself as soon as there is internet, then workers can see it." />
         <Card>
           <Text style={st.client}>{d.client_name}</Text>
-          <Text style={st.title}>{d.title}</Text>
+          <Text style={st.title}>{titleFromItems(d.items)}</Text>
           <Text style={st.muted}>{d.items.length} item(s)</Text>
         </Card>
         {waitingJob.lastError ? <Text style={[st.muted, { marginBottom: 12 }]}>Last try: {waitingJob.lastError}</Text> : null}

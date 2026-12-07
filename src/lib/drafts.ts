@@ -41,3 +41,11 @@ export function readAutosave(key: string): DraftOrder | null {
     return null;
   }
 }
+
+// The order's list title, built from the items (no separate "description" field):
+// first line of each item name, e.g. "Salon Perla + Coffee table".
+export function titleFromItems(items: { name: string }[]): string {
+  const names = items.map((i) => i.name.split('\n')[0].trim()).filter(Boolean);
+  const t = names.join(' + ') || 'Order';
+  return t.length > 90 ? t.slice(0, 87).trimEnd() + '…' : t;
+}

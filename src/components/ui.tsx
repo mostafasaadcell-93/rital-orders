@@ -83,11 +83,19 @@ export function Btn({ title, onPress, kind = 'primary', busy, disabled, style, b
 }
 
 // ---------- inputs ----------
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+// `lines`: a short box where Enter makes a new line (item names, colors, sizes, address)
+export function Field({ label, hint, lines, ...props }: TextInputProps & { label: string; hint?: string; lines?: boolean }) {
+  const multi = props.multiline || lines;
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
-      <TextInput placeholderTextColor="#A9A1A0" style={[s.input, props.multiline && s.inputMulti]} {...props} />
+      <TextInput
+        placeholderTextColor="#A9A1A0"
+        style={[s.input, props.multiline ? s.inputMulti : lines ? s.inputLines : null]}
+        {...props}
+        multiline={multi}
+        submitBehavior={multi ? 'newline' : props.submitBehavior}
+      />
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
@@ -231,6 +239,7 @@ export const s = StyleSheet.create({
     backgroundColor: C.white,
   },
   inputMulti: { minHeight: 84, textAlignVertical: 'top' },
+  inputLines: { minHeight: 48, textAlignVertical: 'top' },
   hint: { fontSize: 12, color: C.muted, marginTop: 4 },
   section: { marginBottom: 18 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
