@@ -1,6 +1,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FactoryPdfModal } from '@/components/FactoryPdfModal';
 import { BranchTag, ItemsView } from '@/components/order-bits';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -38,6 +39,7 @@ export default function OwnerOrder() {
   }, [id]);
   const live = useLive(load, [id], `order-${id}`);
   const [busy, setBusy] = useState<string | null>(null);
+  const [factoryOpen, setFactoryOpen] = useState(false);
   const reload = live.reload;
   const stillWaiting = !!waitingJob;
 
@@ -114,10 +116,16 @@ export default function OwnerOrder() {
 
       <LiveStatus order={order} />
 
-      <View style={st.actions}>
-        <Btn title="📄 PDF for client" style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
-        <Btn title="✏️ Edit" kind="ghost" style={{ flex: 0.6 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
+      <View style={[st.actions, { marginBottom: 10 }]}>
+        <Btn title="📄 PDF client" style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
+        <Btn title="🏭 PDF factory" kind="soft" style={{ flex: 1 }} onPress={() => setFactoryOpen(true)} />
       </View>
+      <View style={st.actions}>
+        <Btn title="✏️ Edit order" kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
+      </View>
+      {factoryOpen ? (
+        <FactoryPdfModal visible order={order} priv={priv} payments={payments} onClose={() => setFactoryOpen(false)} onSent={() => void live.reload()} />
+      ) : null}
 
       <Section title="Client">
         <Card>

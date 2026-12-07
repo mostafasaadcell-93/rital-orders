@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
+import type { ActivityItem, Branch, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
 
 const ORDER_SELECT =
   '*, items:order_items(*), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
@@ -278,4 +278,55 @@ export function computeMoney(order: Order, priv: OrderPrivate | null, payments: 
   const extra = payments.reduce((s, p) => s + p.amount, 0);
   const paid = deposit + extra;
   return { total, paid, deposit, extra, balance: Math.round((total - paid) * 100) / 100 };
+}
+
+// ---------- factories (owner + employees) ----------
+export async function fetchFactories(): Promise<Factory[]> {
+  const { data, error } = await supabase.from('factories').select('*').eq('active', true).order('sort').order('name');
+  if (error) throw error;
+  return data as Factory[];
+}
+export async function addFactory(name: string, phone: string | null) {
+  const { data: last } = await supabase.from('factories').select('sort').order('sort', { ascending: false }).limit(1);
+  const sort = ((last?.[0]?.sort as number | undefined) ?? 0) + 1;
+  const { error } = await supabase.from('factories').insert({ name: name.trim(), phone: phone?.trim() || null, sort });
+  if (error) throw error.code === '23505' ? new Error('A factory with this name already exists') : error;
+}
+export async function updateFactory(id: string, patch: Partial<Pick<Factory, 'name' | 'phone' | 'active'>>) {
+  const { error } = await supabase.from('factories').update(patch).eq('id', id);
+  if (error) throw error;
+}
+// what was already sent from this order, and to which factory
+export async function fetchOrderSends(orderId: string): Promise<FactorySend[]> {
+  const { data, error } = await supabase
+    .from('factory_sends')
+    .select('id, order_id, factory_id, item_ids, created_at, factory:factories(name)')
+    .eq('order_id', orderId)
+    .order('created_at');
+  if (error) throw error;
+  return data as unknown as FactorySend[];
+}
+// a factory's history of PDFs
+export async function fetchFactorySends(factoryId: string): Promise<FactorySend[]> {
+  const { data, error } = await supabase
+    .from('factory_sends')
+    .select(
+      'id, order_id, factory_id, item_ids, created_at, who:profiles(full_name), order:orders(id, order_no, client_name, branch_id, branch:branches(name), items:order_items(id, name))',
+    )
+    .eq('factory_id', factoryId)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data as unknown as FactorySend[];
+}
+export async function countFactorySends(): Promise<Record<string, number>> {
+  const { data, error } = await supabase.from('factory_sends').select('factory_id');
+  if (error) throw error;
+  const out: Record<string, number> = {};
+  for (const r of data ?? []) out[r.factory_id] = (out[r.factory_id] ?? 0) + 1;
+  return out;
+}
+export async function recordFactorySend(orderId: string, factoryId: string, itemIds: string[]) {
+  const { error } = await supabase.from('factory_sends').insert({ order_id: orderId, factory_id: factoryId, item_ids: itemIds });
+  if (error) throw error;
 }

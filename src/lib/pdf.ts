@@ -4,7 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { photoUrls } from './photos';
-import { orderSheetHtml } from './pdf-template';
+import { orderSheetHtml, type SheetOptions } from './pdf-template';
 import type { Order, OrderPayment, OrderPrivate } from './types';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -42,10 +42,11 @@ async function inlinePhotos(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, payments: OrderPayment[] = []) {
-  const paths = (order.items ?? []).map((i) => i.photos[0]).filter((p): p is string => !!p);
+export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, payments: OrderPayment[] = [], opts: SheetOptions = {}) {
+  const shown = opts.factory ? (order.items ?? []).filter((i) => opts.factory!.itemIds.includes(i.id)) : (order.items ?? []);
+  const paths = shown.map((i) => i.photos[0]).filter((p): p is string => !!p);
   const photos = await inlinePhotos(paths);
-  const html = orderSheetHtml(order, priv, photos, payments.reduce((s, p) => s + p.amount, 0));
+  const html = orderSheetHtml(order, priv, photos, payments.reduce((s, p) => s + p.amount, 0), opts);
 
   if (Platform.OS === 'web') {
     // desktop browser: open the sheet and let "Save as PDF" do the rest
@@ -60,7 +61,7 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
   // give the file a real name so WhatsApp shows "RA-0001 Mona Haddad.pdf"
   let uri = tmp;
   try {
-    const safe = `${order.order_no ?? 'Order'} ${order.client_name}`.replace(/[^\w\- ]+/g, '').trim() || 'Order';
+    const safe = `${order.order_no ?? 'Order'} ${opts.factory ? opts.factory.name : order.client_name}`.replace(/[^\w\- ]+/g, '').trim() || 'Order';
     const named = new File(Paths.cache, `${safe}.pdf`);
     if (named.exists) named.delete();
     await new File(tmp).copy(named);
@@ -71,6 +72,6 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
   await Sharing.shareAsync(uri, {
     UTI: '.pdf',
     mimeType: 'application/pdf',
-    dialogTitle: `${order.order_no ?? 'Order'} - ${order.client_name}`,
+    dialogTitle: `${order.order_no ?? 'Order'} - ${opts.factory ? opts.factory.name : order.client_name}`,
   });
 }

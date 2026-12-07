@@ -124,3 +124,24 @@ export type DraftOrder = {
   items: DraftItem[];
   removedPhotos: string[]; // storage paths to delete after sync
 };
+
+// ---------- factories ----------
+export type Factory = { id: string; name: string; phone: string | null; sort: number; active: boolean };
+
+export type FactorySend = {
+  id: string;
+  order_id: string;
+  factory_id: string;
+  item_ids: string[];
+  created_at: string;
+  factory?: { name: string } | null;
+  who?: { full_name: string } | null;
+  order?: {
+    id: string;
+    order_no: string | null;
+    client_name: string;
+    branch_id: string;
+    branch: { name: string } | null;
+    items: { id: string; name: string }[];
+  } | null;
+};

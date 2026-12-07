@@ -151,3 +151,31 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';
 select 'sami sees all branches' as t, string_agg(distinct branch_id, ',' order by branch_id) from orders;
 select 'sami sees prices (must be 0)' as t, count(*) from order_private;
 select 'sami takes dana order' as t, order_no from take_order('55555555-5555-5555-5555-555555555555');
+
+-- ===== 0006: factories =====
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+select 'owner sees factories (must be 2)' as t, count(*) from factories;
+insert into factories (name, sort) values ('Test Factory', 3);
+insert into factory_sends (order_id, factory_id, item_ids)
+  select '11111111-1111-1111-1111-111111111111', id, array['33333333-3333-3333-3333-333333333333']::uuid[] from factories where name='Assaf Factory';
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';  -- Dana, Aramoun employee
+select 'dana sees factories (must be 3)' as t, count(*) from factories;
+select 'dana sees aramoun sends (must be 1)' as t, count(*) from factory_sends;
+insert into factory_sends (order_id, factory_id, item_ids)
+  select '55555555-5555-5555-5555-555555555555', id, array['33333333-3333-3333-3333-333333333333']::uuid[] from factories where name='Kassem Factory';
+do $$ begin
+  begin insert into factories (name) values ('Dana Factory'); raise exception 'FAIL: employee added a factory';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: employees cannot add factories'; end;
+  begin insert into factory_sends (order_id, factory_id, item_ids)
+      select '22222222-2222-2222-2222-222222222222', id, array['33333333-3333-3333-3333-333333333333']::uuid[] from factories limit 1;
+    raise exception 'FAIL: employee sent another branch order to a factory';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: dana cannot send Zaatar orders'; end;
+end $$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';  -- Zein, Zaatar employee
+select 'zein sees aramoun sends (must be 0)' as t, count(*) from factory_sends;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b2';  -- worker
+select 'worker sees factories (must be 0)' as t, count(*) from factories;
+select 'worker sees sends (must be 0)' as t, count(*) from factory_sends;

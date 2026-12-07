@@ -31,6 +31,11 @@ The owner can override any of this (urgent changes): set any status, free an ord
   workers hear about new orders and when the owner changes or frees an order that was theirs.
 * Owner: 🔔 **Activity** page (all branches) with an unread count.
 
+## Factories
+
+* Order page → **🏭 PDF factory**: choose products (already-sent ones show "Sent to …"), choose a factory → PDF with **no prices, no client contact**.
+* **🏭 Factories** tab: each factory's history of PDFs, with re-print. The owner adds / renames / removes factories. Workers never see this.
+
 ## Payments
 
 * Deposit is set on the order; later payments are recorded with **Record payment** / **Paid in full** (owner only).
@@ -63,7 +68,7 @@ supabase/tests/                          local tests of the rules
 | # | Step | Where |
 |---|---|---|
 | 1 | Create a free project | supabase.com → New project |
-| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` and `0005_employees.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
+| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` and `0005_employees.sql`, `0006_factories.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
 | 3 | Create the owner login (email + password, tick *Auto Confirm*) | Dashboard → Authentication → Users → Add user |
 | 4 | Edit + run `supabase/setup_owner.sql` (owner email + name) | SQL Editor |
 | 5 | Deploy the worker function: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase functions deploy manage-workers` | your PC terminal |

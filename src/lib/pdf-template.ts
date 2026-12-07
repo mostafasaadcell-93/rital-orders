@@ -14,7 +14,7 @@ const esc = (s: unknown) =>
 // same, but Enter (new line) typed in the app stays a new line on the PDF
 const escLines = (s: unknown) => esc(String(s ?? '').trim()).replace(/\r?\n/g, '<br>');
 
-type HeadCtx = { no: string; date: string; delivery: string; branch: string };
+type HeadCtx = { no: string; date: string; delivery: string; branch: string; title: string };
 type Theme = {
   brand: string;
   footer: string[]; // extra footer bits (handle, slogan)
@@ -24,7 +24,7 @@ type Theme = {
 
 const docBlock = (c: HeadCtx) => `
   <div class="doc">
-    <h1>Order</h1>
+    <h1>${c.title}</h1>
     <div class="no">${esc(c.no)}</div>
     <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
   </div>`;
@@ -62,7 +62,7 @@ export const THEMES: Record<string, Theme> = {
         <img class="mr" src="${MAISON_DU_RITAL_LOGO}">
         <div class="doc">
           <div class="kicker">${esc(c.branch)}</div>
-          <h1>Order</h1>
+          <h1>${c.title}</h1>
           <div class="no">${esc(c.no)}</div>
           <div class="meta">${c.date}${c.delivery ? `<br>Delivery ${c.delivery}` : ''}</div>
         </div>
@@ -101,7 +101,7 @@ export const THEMES: Record<string, Theme> = {
       <div class="top">
         <div class="zl">${GALLERY_ZAATAR_LOGO_SVG}</div>
         <div class="doc">
-          <h1>ORDER</h1>
+          <h1>${c.title.toUpperCase()}</h1>
           <div class="no">${esc(c.no)}</div>
           <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
         </div>
@@ -125,10 +125,20 @@ export const THEMES: Record<string, Theme> = {
 
 export const themeFor = (branchId: string) => THEMES[branchId] ?? THEMES['rital-aramoun'];
 
-export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: Record<string, string>, paidAfterDeposit = 0): string {
+// Factory mode: only the chosen products, no prices / totals / client contact.
+export type SheetOptions = { factory?: { name: string; itemIds: string[] } };
+
+export function orderSheetHtml(
+  order: Order,
+  priv: OrderPrivate | null,
+  photos: Record<string, string>,
+  paidAfterDeposit = 0,
+  opts: SheetOptions = {},
+): string {
   const theme = themeFor(order.branch_id);
   const brand = order.branch?.brand || theme.brand;
-  const items = order.items ?? [];
+  const fac = opts.factory;
+  const items = fac ? (order.items ?? []).filter((i) => fac.itemIds.includes(i.id)) : (order.items ?? []);
   const prices = priv?.item_prices ?? {};
   const cur = priv?.currency ?? 'USD';
   const t = totals(items, prices, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
@@ -150,8 +160,8 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
         <td class="ph">${photo ? `<img src="${photo}">` : '<div class="noph"></div>'}</td>
         <td><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}</td>
         <td class="c">${it.qty}</td>
-        <td class="r">${money(unit, cur)}</td>
-        <td class="r"><b>${money(unit * it.qty, cur)}</b></td>
+        ${fac ? '' : `<td class="r">${money(unit, cur)}</td>
+        <td class="r"><b>${money(unit * it.qty, cur)}</b></td>`}
       </tr>`;
     })
     .join('');
@@ -203,9 +213,16 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
     date: shortDate(new Date(order.created_at)),
     delivery: order.delivery_date ? dayOnly(order.delivery_date) : '',
     branch: order.branch?.name ?? '',
+    title: fac ? 'Factory order' : 'Order',
   })}
 
-  <div class="boxes">
+  ${
+    fac
+      ? `<div class="boxes">
+    <div class="box"><h3>Factory</h3><div><b>${esc(fac.name)}</b><br>${items.length} product${items.length === 1 ? '' : 's'} to prepare</div></div>
+    <div class="box"><h3>For</h3><div><b>${esc(brand)}</b> · ${esc(order.branch?.name ?? '')}<br>Client: ${esc(order.client_name)}</div></div>
+  </div>`
+      : `<div class="boxes">
     <div class="box"><h3>Client</h3><div>
       <b>${esc(order.client_name)}</b>
       ${priv?.client_phone ? `<br>${esc(priv.client_phone)}` : ''}
@@ -215,14 +232,22 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
       ${esc(order.title)}
       ${priv?.payment_method ? `<br>Payment: ${esc(priv.payment_method)}` : ''}
     </div></div>
-  </div>
+  </div>`
+  }
 
   <table class="items">
-    <thead><tr><th>#</th><th>Photo</th><th>Item</th><th style="text-align:center">Qty</th><th class="r">Unit</th><th class="r">Total</th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="6">No items</td></tr>'}</tbody>
+    <thead><tr><th>#</th><th>Photo</th><th>Item</th><th style="text-align:center">Qty</th>${fac ? '' : '<th class="r">Unit</th><th class="r">Total</th>'}</tr></thead>
+    <tbody>${rows || `<tr><td colspan="${fac ? 4 : 6}">No items</td></tr>`}</tbody>
   </table>
 
-  <div class="sum">
+  ${
+    fac
+      ? `<div class="sum"><div class="notes">
+      <h3>Instructions</h3>
+      Please prepare the products above exactly as described (colors, sizes and special edits),
+      then deliver them to our stock. Contact ${esc(order.branch?.name ?? brand)}${order.branch?.phone ? ` on ${esc(order.branch.phone)}` : ''} for any question.
+    </div></div>`
+      : `<div class="sum">
     <div class="notes">
       <h3>Terms</h3>
       Delivery dates depend on the factory. Custom sizes and colors are made to order.
@@ -239,10 +264,11 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
         ? line('Paid in full', '✓', 'due')
         : line('Balance due', money(t.balance - paidAfterDeposit, cur), 'due')}
     </table>
-  </div>
+  </div>`
+  }
 
   <div class="sheet-bottom">
-    <div class="sign"><div>Client signature</div><div>For ${esc(brand)}</div></div>
+    <div class="sign"><div>${fac ? `Received by ${esc(fac.name)}` : 'Client signature'}</div><div>For ${esc(brand)}</div></div>
     <div class="foot">${foot}</div>
   </div>
 </div></body></html>`;

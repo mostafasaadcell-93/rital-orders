@@ -52,6 +52,7 @@ export default function Branches() {
       ))}
       <View style={{ marginTop: 24, gap: 10 }}>
         <Btn title="🔔 Activity (all branches)" kind="ghost" onPress={() => router.push('/activity')} />
+        <Btn title="🏭 Factories" kind="ghost" onPress={() => router.push('/factories')} />
         <Btn title="👥 Team (workers & employees)" kind="ghost" onPress={() => router.push('/workers')} />
         <Btn title="👤 My account & password" kind="soft" onPress={() => router.push('/account')} />
       </View>

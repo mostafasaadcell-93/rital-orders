@@ -78,6 +78,9 @@ export default function Orders() {
             ),
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Pressable onPress={() => router.push('/factories')} hitSlop={10}>
+                <Text style={st.headBtn}>🏭</Text>
+              </Pressable>
               <Pressable onPress={() => router.push('/activity')} hitSlop={10}>
                 <Text style={st.headBtn}>🔔</Text>
                 {unread ? (
