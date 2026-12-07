@@ -42,7 +42,7 @@ export const THEMES: Record<string, Theme> = {
         ${docBlock(c)}
       </div>`,
     css: `
-      :root { --ink:#231D1D; --muted:#6F6866; --accent:#8C1C21; --soft:#F6F2F1; --line:#ECE5E3; --th-bg:#8C1C21; --th-fg:#fff; --due-bg:#F8EDED; --due-fg:#8C1C21;
+      :root { --frame:#8C1C21; --ink:#231D1D; --muted:#6F6866; --accent:#8C1C21; --soft:#F6F2F1; --line:#ECE5E3; --th-bg:#8C1C21; --th-fg:#fff; --due-bg:#F8EDED; --due-fg:#8C1C21;
               --body: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; --display: var(--body); }
       .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid var(--accent); padding-bottom:12px; }
       .logo svg { width:120px; height:40px; display:block; }
@@ -67,7 +67,7 @@ export const THEMES: Record<string, Theme> = {
       </div>
       <div class="orn"><span></span><i>◆</i><span></span></div>`,
     css: `
-      :root { --ink:#3B1A06; --muted:#7A5B45; --accent:#6B3F1F; --gold:#B8894F; --soft:#F6EDE1; --line:#E8D9C4; --th-bg:transparent; --th-fg:#6B3F1F; --due-bg:#4A2610; --due-fg:#EBCB9A;
+      :root { --frame:#B8894F; --ink:#3B1A06; --muted:#7A5B45; --accent:#6B3F1F; --gold:#B8894F; --soft:#F6EDE1; --line:#E8D9C4; --th-bg:transparent; --th-fg:#6B3F1F; --due-bg:#4A2610; --due-fg:#EBCB9A;
               --body: "Avenir Next", Avenir, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
               --display: "Cormorant Garamond", Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif; }
       .band { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(100deg,#D9C2A4 0%,#E6D3B9 45%,#EADBC5 100%); border-radius:10px; padding:10px 22px 10px 10px; }
@@ -105,9 +105,9 @@ export const THEMES: Record<string, Theme> = {
         </div>
       </div>`,
     css: `
-      :root { --ink:#1F1F1F; --muted:#5C5C5C; --accent:#C1272D; --soft:#F4F4F4; --line:#E4E4E4; --th-bg:#1F1F1F; --th-fg:#fff; --due-bg:#C1272D; --due-fg:#fff;
+      :root { --frame:#1F1F1F; --ink:#1F1F1F; --muted:#5C5C5C; --accent:#C1272D; --soft:#F4F4F4; --line:#E4E4E4; --th-bg:#1F1F1F; --th-fg:#fff; --due-bg:#C1272D; --due-fg:#fff;
               --body: "Century Gothic", "Avenir Next", Futura, Poppins, "TeX Gyre Adventor", -apple-system, Helvetica, Arial, sans-serif; --display: var(--body); }
-      .stripe { height:7px; background:var(--accent); border-bottom:3px solid var(--ink); margin-bottom:14px; }
+      .stripe { height:7px; background:var(--accent); border-bottom:3px solid var(--ink); margin:-7mm -7mm 14px; border-radius:10px 10px 0 0; }
       .top { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line); }
       .zl svg { width:205px; height:auto; display:block; }
       .doc { background:var(--accent); color:#fff; padding:10px 16px 11px; border-radius:2px; min-width:150px; }
@@ -159,7 +159,11 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  @page { size: A4; margin: 14mm 12mm; }
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0; padding: 0; }
+  .sheet { box-sizing: border-box; margin: 9mm; min-height: calc(297mm - 18mm - 2px); border: 1.5px solid var(--frame); border-radius: 12px;
+           padding: 7mm 7mm 6mm; display: flex; flex-direction: column; }
+  .sheet-bottom { margin-top: auto; }
   * { box-sizing: border-box; }
   body { font-family: var(--body); color: var(--ink); font-size: 11.5px; margin: 0; }
   .doc { text-align: right; }
@@ -170,7 +174,7 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
   .box { flex: 1; background: var(--soft); border-radius: 8px; padding: 10px 12px; }
   .box h3, .notes h3 { margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
   .box div { line-height: 1.55; }
-  table.items { width: 100%; border-collapse: collapse; }
+  table.items { width: 100%; border-collapse: collapse; border: 1px solid var(--line); }
   table.items th { background: var(--th-bg); color: var(--th-fg); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
@@ -178,18 +182,20 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
   td.ph { width: 76px; }
   td.ph img, .noph { width: 70px; height: 56px; object-fit: cover; border-radius: 5px; background: var(--soft); display: block; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
+  table.items th:first-child, table.items td:first-child { padding-left: 10px; }
+  table.items th:last-child, table.items td:last-child { padding-right: 12px; }
   .det { color: var(--muted); margin-top: 3px; line-height: 1.5; } .k { color: var(--accent); font-weight: 600; }
   .sum { display: flex; justify-content: space-between; gap: 18px; margin-top: 14px; page-break-inside: avoid; }
   .notes { flex: 1; color: var(--muted); line-height: 1.55; }
   table.tot { width: 250px; border-collapse: collapse; }
-  table.tot td { padding: 4px 0; } table.tot td:last-child { text-align: right; font-weight: 600; }
+  table.tot td { padding: 4px 10px; } table.tot td:last-child { text-align: right; font-weight: 600; }
   table.tot tr.big td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 14px; font-weight: 800; }
-  table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 13px; padding: 6px 8px; }
+  table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 13px; padding: 7px 10px; }
   .sign { display: flex; gap: 40px; margin-top: 34px; page-break-inside: avoid; }
   .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 5px; color: var(--muted); font-size: 10.5px; }
   .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
   ${theme.css}
-</style></head><body>
+</style></head><body><div class="sheet">
   ${theme.head({
     no: order.order_no ?? 'Not synced yet',
     date: shortDate(new Date(order.created_at)),
@@ -234,7 +240,9 @@ export function orderSheetHtml(order: Order, priv: OrderPrivate | null, photos: 
     </table>
   </div>
 
-  <div class="sign"><div>Client signature</div><div>For ${esc(brand)}</div></div>
-  <div class="foot">${foot}</div>
-</body></html>`;
+  <div class="sheet-bottom">
+    <div class="sign"><div>Client signature</div><div>For ${esc(brand)}</div></div>
+    <div class="foot">${foot}</div>
+  </div>
+</div></body></html>`;
 }
