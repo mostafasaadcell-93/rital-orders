@@ -43,6 +43,12 @@ async function inlinePhotos(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
+// "RD-0002 Abed kassem" (client PDF) or "RD-0002 Ali Jaber" (factory PDF)
+function pdfName(order: Order, opts: SheetOptions): string {
+  const who = (opts.factory ? opts.factory.name : order.client_name).split('\n')[0].trim();
+  return `${order.order_no ?? 'Order'} ${who}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 // Web app only: a top bar to go back to the app (the PDF page has no browser buttons on the
 // iPhone home-screen app) + print again. Hidden on the printed page.
 function webBar(appUrl: string) {
@@ -87,8 +93,12 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
     // desktop browser: open the sheet and let "Save as PDF" do the rest
     const w = window.open('', '_blank');
     if (!w) throw new Error(t('Allow pop-ups to make the PDF'));
-    w.document.write(html.replace('<body>', '<body>' + webBar(window.location.href)));
+    // Safari / Chrome name the saved PDF after the page title: "RD-0002 Abed kassem" or "RD-0002 Ali Jaber"
+    const name = pdfName(order, opts);
+    const titled = html.replace('<head>', `<head><title>${name.replace(/[<>&"]/g, '')}</title>`);
+    w.document.write(titled.replace('<body>', '<body>' + webBar(window.location.href)));
     w.document.close();
+    w.document.title = name;
     setTimeout(() => w.print(), 400);
     return;
   }
@@ -96,7 +106,7 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
   // give the file a real name so WhatsApp shows "RA-0001 Mona Haddad.pdf"
   let uri = tmp;
   try {
-    const safe = `${order.order_no ?? 'Order'} ${opts.factory ? opts.factory.name : order.client_name}`.replace(/[^\w\- ]+/g, '').trim() || 'Order';
+    const safe = pdfName(order, opts).replace(/[^\w\- ]+/g, '').trim() || 'Order';
     const named = new File(Paths.cache, `${safe}.pdf`);
     if (named.exists) named.delete();
     await new File(tmp).copy(named);
