@@ -192,8 +192,8 @@ export function orderSheetHtml(
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
   td.n { width: 22px; color: var(--muted); }
-  .pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-  .pics img { width: 96px; height: 72px; object-fit: cover; border-radius: 5px; background: var(--soft); display: block; }
+  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .pics img { width: 232px; height: 174px; object-fit: cover; border-radius: 6px; background: var(--soft); display: block; }
   td.it b, .det { unicode-bidi: plaintext; text-align: left; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
   table.items th:first-child, table.items td:first-child { padding-left: 10px; }
