@@ -126,7 +126,10 @@ export type DraftOrder = {
 };
 
 // ---------- factories ----------
-export type Factory = { id: string; name: string; phone: string | null; sort: number; active: boolean };
+export type Factory = { id: string; name: string; name_ar: string | null; phone: string | null; sort: number; active: boolean };
+
+// "Mohamad Assaf · محمد عساف"
+export const factoryLabel = (f: { name: string; name_ar?: string | null }) => (f.name_ar ? `${f.name} · ${f.name_ar}` : f.name);
 
 export type FactorySend = {
   id: string;
@@ -134,7 +137,7 @@ export type FactorySend = {
   factory_id: string;
   item_ids: string[];
   created_at: string;
-  factory?: { name: string } | null;
+  factory?: { name: string; name_ar: string | null } | null;
   who?: { full_name: string } | null;
   order?: {
     id: string;

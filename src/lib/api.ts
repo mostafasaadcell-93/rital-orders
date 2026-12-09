@@ -286,13 +286,13 @@ export async function fetchFactories(): Promise<Factory[]> {
   if (error) throw error;
   return data as Factory[];
 }
-export async function addFactory(name: string, phone: string | null) {
+export async function addFactory(name: string, phone: string | null, nameAr: string | null = null) {
   const { data: last } = await supabase.from('factories').select('sort').order('sort', { ascending: false }).limit(1);
   const sort = ((last?.[0]?.sort as number | undefined) ?? 0) + 1;
-  const { error } = await supabase.from('factories').insert({ name: name.trim(), phone: phone?.trim() || null, sort });
+  const { error } = await supabase.from('factories').insert({ name: name.trim(), name_ar: nameAr?.trim() || null, phone: phone?.trim() || null, sort });
   if (error) throw error.code === '23505' ? new Error('A factory with this name already exists') : error;
 }
-export async function updateFactory(id: string, patch: Partial<Pick<Factory, 'name' | 'phone' | 'active'>>) {
+export async function updateFactory(id: string, patch: Partial<Pick<Factory, 'name' | 'name_ar' | 'phone' | 'active'>>) {
   const { error } = await supabase.from('factories').update(patch).eq('id', id);
   if (error) throw error;
 }
@@ -300,7 +300,7 @@ export async function updateFactory(id: string, patch: Partial<Pick<Factory, 'na
 export async function fetchOrderSends(orderId: string): Promise<FactorySend[]> {
   const { data, error } = await supabase
     .from('factory_sends')
-    .select('id, order_id, factory_id, item_ids, created_at, factory:factories(name)')
+    .select('id, order_id, factory_id, item_ids, created_at, factory:factories(name, name_ar)')
     .eq('order_id', orderId)
     .order('created_at');
   if (error) throw error;

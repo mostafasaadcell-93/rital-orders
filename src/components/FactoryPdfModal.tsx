@@ -8,7 +8,7 @@ import { shortDate } from '@/lib/format';
 import { shareOrderPdf } from '@/lib/pdf';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import type { Factory, FactorySend, Order, OrderPayment, OrderPrivate } from '@/lib/types';
+import { factoryLabel, type Factory, type FactorySend, type Order, type OrderPayment, type OrderPrivate } from '@/lib/types';
 import { Banner, Btn, Loading, Photo, usePhotoUrls } from './ui';
 
 type Props = {
@@ -45,7 +45,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
   // item id -> where it was already sent
   const sentTo = useMemo(() => {
     const m: Record<string, { name: string; at: string }[]> = {};
-    for (const s of sends) for (const id of s.item_ids) (m[id] ??= []).push({ name: s.factory?.name ?? 'Factory', at: s.created_at });
+    for (const s of sends) for (const id of s.item_ids) (m[id] ??= []).push({ name: s.factory ? factoryLabel(s.factory) : 'Factory', at: s.created_at });
     return m;
   }, [sends]);
 
@@ -60,7 +60,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
       await recordFactorySend(order.id, factory.id, ordered);
       onSent?.();
       onClose();
-      await shareOrderPdf(order, priv, payments, { factory: { name: factory.name, itemIds: ordered } });
+      await shareOrderPdf(order, priv, payments, { factory: { name: factory.name, nameAr: factory.name_ar, itemIds: ordered } });
     } catch (e) {
       say('Could not make the factory PDF', friendlyError(e));
     } finally {
@@ -140,7 +140,10 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
               return (
                 <Pressable key={f.id} onPress={() => setFactoryId(f.id)} style={[st.fac, on && st.facOn]}>
                   <View style={[st.radio, on && st.radioOn]}>{on ? <View style={st.radioDot} /> : null}</View>
-                  <Text style={[st.facName, on && { color: C.wine }]}>{f.name}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[st.facName, on && { color: C.wine }]}>{f.name}</Text>
+                    {f.name_ar ? <Text style={st.facAr}>{f.name_ar}</Text> : null}
+                  </View>
                   {f.phone ? <Text style={st.facPhone}>{f.phone}</Text> : null}
                 </Pressable>
               );
@@ -188,7 +191,8 @@ const st = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#CFC6C4', alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: C.wine },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.wine },
-  facName: { flex: 1, fontSize: 16, fontWeight: '700', color: C.ink },
+  facName: { fontSize: 16, fontWeight: '700', color: C.ink },
+  facAr: { fontSize: 15, color: C.muted, marginTop: 2, writingDirection: 'rtl' },
   facPhone: { fontSize: 13, color: C.muted },
   bar: { flexDirection: 'row', gap: 10, padding: 16, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg },
 });

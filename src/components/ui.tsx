@@ -84,14 +84,14 @@ export function Btn({ title, onPress, kind = 'primary', busy, disabled, style, b
 
 // ---------- inputs ----------
 // `lines`: a short box where Enter makes a new line (item names, colors, sizes, address)
-export function Field({ label, hint, lines, ...props }: TextInputProps & { label: string; hint?: string; lines?: boolean }) {
+export function Field({ label, hint, lines, style, ...props }: TextInputProps & { label: string; hint?: string; lines?: boolean }) {
   const multi = props.multiline || lines;
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
       <TextInput
         placeholderTextColor="#A9A1A0"
-        style={[s.input, props.multiline ? s.inputMulti : lines ? s.inputLines : null]}
+        style={[s.input, props.multiline ? s.inputMulti : lines ? s.inputLines : null, style]}
         {...props}
         multiline={multi}
         submitBehavior={multi ? 'newline' : props.submitBehavior}

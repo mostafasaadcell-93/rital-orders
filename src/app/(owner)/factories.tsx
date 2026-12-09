@@ -20,6 +20,7 @@ export default function Factories() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [nameAr, setNameAr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -42,8 +43,9 @@ export default function Factories() {
     if (name.trim().length < 2) return say('Name', 'Enter the factory name.');
     setBusy(true);
     try {
-      await addFactory(name, phone);
+      await addFactory(name, phone, nameAr);
       setName('');
+      setNameAr('');
       setPhone('');
       setAdding(false);
       await load();
@@ -81,6 +83,7 @@ export default function Factories() {
             <Text style={st.icon}>🏭</Text>
             <View style={{ flex: 1 }}>
               <Text style={st.name}>{f.name}</Text>
+              {f.name_ar ? <Text style={st.ar}>{f.name_ar}</Text> : null}
               {f.phone ? <Text style={st.phone}>{f.phone}</Text> : null}
             </View>
             <Tag text={`${counts[f.id] ?? 0} PDF${(counts[f.id] ?? 0) === 1 ? '' : 's'}`} color={C.wine} bg={C.wineSoft} />
@@ -93,7 +96,8 @@ export default function Factories() {
         <Section title="Add a factory">
           {adding ? (
             <Card>
-              <Field label="Factory name" value={name} onChangeText={setName} placeholder="e.g. Assaf Factory" />
+              <Field label="Name (English)" value={name} onChangeText={setName} placeholder="e.g. Mohamad Assaf" />
+              <Field label="Name (Arabic)" value={nameAr} onChangeText={setNameAr} placeholder="مثال: محمد عساف" style={{ textAlign: 'right' }} />
               <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+961 ..." />
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={() => setAdding(false)} />
@@ -115,5 +119,6 @@ const st = StyleSheet.create({
   icon: { fontSize: 26 },
   name: { fontSize: 17, fontWeight: '800', color: C.ink },
   phone: { fontSize: 13, color: C.muted, marginTop: 2 },
+  ar: { fontSize: 15, color: C.muted, marginTop: 1, writingDirection: 'rtl' },
   arrow: { fontSize: 26, color: C.grey, fontWeight: '300', marginLeft: 4 },
 });

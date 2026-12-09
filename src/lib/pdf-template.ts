@@ -126,7 +126,7 @@ export const THEMES: Record<string, Theme> = {
 export const themeFor = (branchId: string) => THEMES[branchId] ?? THEMES['rital-aramoun'];
 
 // Factory mode: only the chosen products, no prices / totals / client contact.
-export type SheetOptions = { factory?: { name: string; itemIds: string[] } };
+export type SheetOptions = { factory?: { name: string; nameAr?: string | null; itemIds: string[] } };
 
 export function orderSheetHtml(
   order: Order,
@@ -219,7 +219,7 @@ export function orderSheetHtml(
   ${
     fac
       ? `<div class="boxes">
-    <div class="box"><h3>Factory</h3><div><b>${esc(fac.name)}</b><br>${items.length} product${items.length === 1 ? '' : 's'} to prepare</div></div>
+    <div class="box"><h3>Factory</h3><div><b>${esc(fac.name)}</b>${fac.nameAr ? `<br><b dir="rtl">${esc(fac.nameAr)}</b>` : ''}<br>${items.length} product${items.length === 1 ? '' : 's'} to prepare</div></div>
     <div class="box"><h3>For</h3><div><b>${esc(brand)}</b> · ${esc(order.branch?.name ?? '')}<br>Client: ${esc(order.client_name)}</div></div>
   </div>`
       : `<div class="boxes">

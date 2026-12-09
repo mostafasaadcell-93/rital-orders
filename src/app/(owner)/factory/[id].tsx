@@ -25,6 +25,7 @@ export default function FactoryPage() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [nameAr, setNameAr] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -51,7 +52,7 @@ export default function FactoryPage() {
       if (!o) return say('Order deleted', 'This order no longer exists.');
       const still = s.item_ids.filter((iid) => (o.items ?? []).some((i) => i.id === iid));
       if (!still.length) return say('Products removed', 'These products were removed from the order.');
-      await shareOrderPdf(o, p, pays, { factory: { name: factory.name, itemIds: still } });
+      await shareOrderPdf(o, p, pays, { factory: { name: factory.name, nameAr: factory.name_ar, itemIds: still } });
     } catch (e) {
       say('Could not make the PDF', friendlyError(e));
     } finally {
@@ -63,7 +64,7 @@ export default function FactoryPage() {
     if (!factory || name.trim().length < 2) return;
     setBusy('edit');
     try {
-      await updateFactory(factory.id, { name: name.trim(), phone: phone.trim() || null });
+      await updateFactory(factory.id, { name: name.trim(), name_ar: nameAr.trim() || null, phone: phone.trim() || null });
       setEditing(false);
       await load();
     } catch (e) {
@@ -104,6 +105,7 @@ export default function FactoryPage() {
         />
       }>
       <Stack.Screen options={{ title: factory.name }} />
+      {factory.name_ar ? <Text style={st.ar}>{factory.name_ar}</Text> : null}
       {factory.phone ? <Text style={st.phone}>📞 {factory.phone}</Text> : null}
 
       <Section title={`PDF history (${sends.length})`}>
@@ -147,7 +149,8 @@ export default function FactoryPage() {
         <Section title="Factory details">
           {editing ? (
             <Card>
-              <Field label="Name" value={name} onChangeText={setName} />
+              <Field label="Name (English)" value={name} onChangeText={setName} />
+              <Field label="Name (Arabic)" value={nameAr} onChangeText={setNameAr} style={{ textAlign: 'right' }} />
               <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
               <View style={st.btns}>
                 <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={() => setEditing(false)} />
@@ -163,6 +166,7 @@ export default function FactoryPage() {
                 onPress={() => {
                   setName(factory.name);
                   setPhone(factory.phone ?? '');
+                  setNameAr(factory.name_ar ?? '');
                   setEditing(true);
                 }}
               />
@@ -177,6 +181,7 @@ export default function FactoryPage() {
 
 const st = StyleSheet.create({
   phone: { fontSize: 15, color: C.muted, marginBottom: 14 },
+  ar: { fontSize: 20, fontWeight: '700', color: C.ink, marginBottom: 8, writingDirection: 'rtl', textAlign: 'right' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   no: { fontWeight: '800', color: C.wine, fontSize: 15 },
   client: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 4 },
