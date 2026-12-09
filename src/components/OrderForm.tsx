@@ -9,6 +9,7 @@ import type { DraftItem, DraftOrder, Factory } from '@/lib/types';
 import { FactoryField } from './FactoryPicker';
 import { Banner, Btn, Chips, Field, Photo, Section, usePhotoUrls } from './ui';
 import { say } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 export const newItem = (): DraftItem => ({
   id: Crypto.randomUUID(),
@@ -72,21 +73,21 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
   // autosave every change (half a second after typing stops)
   useEffect(() => {
     if (saved.current) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       try {
         localStorage.setItem(autosaveKey, JSON.stringify(d));
       } catch {
         // storage full (web): skip the autosave, the form itself keeps working
       }
     }, 500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [d, autosaveKey]);
 
   const set = <K extends keyof DraftOrder>(k: K, v: DraftOrder[K]) => setD((x) => ({ ...x, [k]: v }));
   const setItem = (id: string, patch: Partial<DraftItem>) =>
     setD((x) => ({ ...x, items: x.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
 
-  const t = useMemo(() => {
+  const tot = useMemo(() => {
     const subtotal = d.items.reduce((s, it) => s + Math.max(1, num(it.qty)) * num(it.unit_price), 0);
     const total = subtotal - num(d.discount) + num(d.delivery_fee);
     return { subtotal, total, balance: total - num(d.deposit) };
@@ -102,7 +103,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
           items: x.items.map((it) => (it.id === itemId ? { ...it, photos: [...it.photos, ...uris.map((u) => ({ localUri: u }))] } : it)),
         }));
     } catch (e) {
-      say('Photo', (e as Error).message);
+      say(t('Photo'), (e as Error).message);
     } finally {
       setAdding(null);
     }
@@ -132,55 +133,55 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
   }
 
   function submit() {
-    if (!d.client_name.trim()) return fail('Enter the client name.');
-    if (!d.items.length) return fail('Add at least one item.');
+    if (!d.client_name.trim()) return fail(t('Enter the client name.'));
+    if (!d.items.length) return fail(t('Add at least one item.'));
     const unnamed = d.items.findIndex((i) => !i.name.trim());
-    if (unnamed >= 0) return fail(`Item ${unnamed + 1} needs a name.`);
+    if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
     const noFactory = d.items.findIndex((i) => !factories.some((f) => f.id === i.factory_id));
-    if (noFactory >= 0) return fail(`Choose the source factory of item ${noFactory + 1}.`);
-    if (d.delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.delivery_date)) return fail('Delivery date must look like 2026-12-15.');
+    if (noFactory >= 0) return fail(t('Choose the source factory of item {0}.', [noFactory + 1]));
+    if (d.delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.delivery_date)) return fail(t('Delivery date must look like 2026-12-15.'));
     saved.current = true;
     localStorage.removeItem(autosaveKey);
     onSave(d);
   }
   function fail(m: string) {
     setErr(m);
-    say('Almost there', m);
+    say(t('Almost there'), m);
   }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-        <Banner text={`📍 ${branchName}   ·   🔒 = only you see it. Workers never see prices, phone or address.`} />
+        <Banner text={t('📍 {0}   ·   🔒 = only you see it. Workers never see prices, phone or address.', [branchName])} />
 
-        <Section title="Client">
-          <Field label="Client name *" value={d.client_name} onChangeText={(v) => set('client_name', v)} placeholder="Full name" />
-          <Field label="🔒 Phone" value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
-          <Field lines label="🔒 Address" value={d.client_address} onChangeText={(v) => set('client_address', v)} placeholder="Area, street, building" />
+        <Section title={t('Client')}>
+          <Field label={t('Client name *')} value={d.client_name} onChangeText={(v) => set('client_name', v)} placeholder={t('Full name')} />
+          <Field label={t('🔒 Phone')} value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
+          <Field lines label={t('🔒 Address')} value={d.client_address} onChangeText={(v) => set('client_address', v)} placeholder={t('Area, street, building')} />
         </Section>
 
-        <Section title="Order">
+        <Section title={t('Order')}>
           <Field
-            label="Notes for the stock team"
+            label={t('Notes for the stock team')}
             value={d.notes}
             onChangeText={(v) => set('notes', v)}
             multiline
-            placeholder="Anything the worker should know when packaging"
-            hint="Only the team sees this. It is not printed on the client PDF."
+            placeholder={t('Anything the worker should know when packaging')}
+            hint={t('Only the team sees this. It is not printed on the client PDF.')}
           />
-          <Field label="Delivery date" value={d.delivery_date} onChangeText={(v) => set('delivery_date', v)} placeholder="YYYY-MM-DD" />
+          <Field label={t('Delivery date')} value={d.delivery_date} onChangeText={(v) => set('delivery_date', v)} placeholder={t('YYYY-MM-DD')} />
           <Chips
             value={'' as string}
             onChange={(v) => set('delivery_date', v)}
             options={[
-              { value: plusDays(7), label: '+1 week' },
-              { value: plusDays(14), label: '+2 weeks' },
-              { value: plusDays(30), label: '+1 month' },
+              { value: plusDays(7), label: t('+1 week') },
+              { value: plusDays(14), label: t('+2 weeks') },
+              { value: plusDays(30), label: t('+1 month') },
             ]}
           />
         </Section>
 
-        <Section title={`Items (${d.items.length})`}>
+        <Section title={t('Items ({0})', [d.items.length])}>
           {d.items.map((it, i) => (
             <ItemEditor
               key={it.id}
@@ -194,37 +195,37 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
               onRemovePhoto={(k) => removePhoto(it.id, k)}
             />
           ))}
-          <Btn title="+ Add another item" kind="ghost" onPress={() => set('items', [...d.items, newItem()])} />
+          <Btn title={t('+ Add another item')} kind="ghost" onPress={() => set('items', [...d.items, newItem()])} />
         </Section>
 
-        <Section title="🔒 Payment">
+        <Section title={t('🔒 Payment')}>
           <View style={st.row3}>
             <View style={{ flex: 1 }}>
-              <Field label="Discount $" value={d.discount} onChangeText={(v) => set('discount', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Discount $')} value={d.discount} onChangeText={(v) => set('discount', v)} keyboardType="decimal-pad" placeholder="0" />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Delivery $" value={d.delivery_fee} onChangeText={(v) => set('delivery_fee', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Delivery $')} value={d.delivery_fee} onChangeText={(v) => set('delivery_fee', v)} keyboardType="decimal-pad" placeholder="0" />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Deposit $" value={d.deposit} onChangeText={(v) => set('deposit', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Deposit $')} value={d.deposit} onChangeText={(v) => set('deposit', v)} keyboardType="decimal-pad" placeholder="0" />
             </View>
           </View>
-          <Text style={st.smallLabel}>Payment method</Text>
-          <Chips value={d.payment_method} onChange={(v) => set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: p }))} />
+          <Text style={st.smallLabel}>{t('Payment method')}</Text>
+          <Chips value={d.payment_method} onChange={(v) => set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: t(p) }))} />
           <View style={st.totals}>
-            <Line k="Subtotal" v={money(t.subtotal)} />
-            {num(d.discount) ? <Line k="Discount" v={'-' + money(num(d.discount))} /> : null}
-            {num(d.delivery_fee) ? <Line k="Delivery" v={money(num(d.delivery_fee))} /> : null}
-            <Line k="Total" v={money(t.total)} big />
-            <Line k="Deposit" v={money(num(d.deposit))} />
-            <Line k="Balance due" v={money(t.balance)} due />
+            <Line k={t('Subtotal')} v={money(tot.subtotal)} />
+            {num(d.discount) ? <Line k={t('Discount')} v={'-' + money(num(d.discount))} /> : null}
+            {num(d.delivery_fee) ? <Line k={t('Delivery')} v={money(num(d.delivery_fee))} /> : null}
+            <Line k={t('Total')} v={money(tot.total)} big />
+            <Line k={t('Deposit')} v={money(num(d.deposit))} />
+            <Line k={t('Balance due')} v={money(tot.balance)} due />
           </View>
-          <Field label="🔒 Private notes" value={d.owner_notes} onChangeText={(v) => set('owner_notes', v)} multiline placeholder="Only you see this" />
+          <Field label={t('🔒 Private notes')} value={d.owner_notes} onChangeText={(v) => set('owner_notes', v)} multiline placeholder={t('Only you see this')} />
         </Section>
 
         {err ? <Banner tone="error" text={err} /> : null}
-        <Btn title={d.isNew ? 'Save order' : 'Save changes'} big onPress={submit} />
-        <Text style={st.after}>Saved on this phone instantly, uploaded as soon as there is internet.</Text>
+        <Btn title={d.isNew ? t('Save order') : t('Save changes')} big onPress={submit} />
+        <Text style={st.after}>{t('Saved on this phone instantly, uploaded as soon as there is internet.')}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -254,36 +255,36 @@ function ItemEditor({
   return (
     <View style={st.item}>
       <View style={st.itemHead}>
-        <Text style={st.itemTitle}>Item {index + 1}</Text>
+        <Text style={st.itemTitle}>{t('Item {0}', [index + 1])}</Text>
         {onRemove ? (
           <Pressable onPress={onRemove} hitSlop={10}>
-            <Text style={{ color: C.danger, fontWeight: '700' }}>Remove</Text>
+            <Text style={{ color: C.danger, fontWeight: '700' }}>{t('Remove')}</Text>
           </Pressable>
         ) : null}
       </View>
-      <Field lines label="Name *" value={item.name} onChangeText={(v) => onChange({ name: v })} placeholder="e.g. Perla Salon" />
+      <Field lines label={t('Name *')} value={item.name} onChangeText={(v) => onChange({ name: v })} placeholder={t('e.g. Perla Salon')} />
       <FactoryField factories={factories} value={item.factory_id} onChange={(id) => onChange({ factory_id: id })} />
       <View style={st.row3}>
         <View style={{ flex: 1.3 }}>
-          <Field label="Code" value={item.code} onChangeText={(v) => onChange({ code: v })} autoCapitalize="characters" placeholder="RF-SL-01" />
+          <Field label={t('Code')} value={item.code} onChangeText={(v) => onChange({ code: v })} autoCapitalize="characters" placeholder={t('RF-SL-01')} />
         </View>
         <View style={{ flex: 0.7 }}>
-          <Field label="Qty" value={item.qty} onChangeText={(v) => onChange({ qty: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
+          <Field label={t('Qty')} value={item.qty} onChangeText={(v) => onChange({ qty: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label="🔒 Unit $" value={item.unit_price} onChangeText={(v) => onChange({ unit_price: v })} keyboardType="decimal-pad" placeholder="0" />
+          <Field label={t('🔒 Unit $')} value={item.unit_price} onChangeText={(v) => onChange({ unit_price: v })} keyboardType="decimal-pad" placeholder="0" />
         </View>
       </View>
-      <Field lines label="Color / fabric" value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder="e.g. Beige velvet" />
-      <Field lines label="Dimensions" value={item.dimensions} onChangeText={(v) => onChange({ dimensions: v })} placeholder="e.g. 240 × 95 × 85 cm" />
+      <Field lines label={t('Color / fabric')} value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder={t('e.g. Beige velvet')} />
+      <Field lines label={t('Dimensions')} value={item.dimensions} onChangeText={(v) => onChange({ dimensions: v })} placeholder={t('e.g. 240 × 95 × 85 cm')} />
       <Field
-        label="Special edit for this client"
+        label={t('Special edit for this client')}
         value={item.custom_notes}
         onChangeText={(v) => onChange({ custom_notes: v })}
         multiline
-        placeholder="e.g. make it 20 cm shorter, gold legs instead of black"
+        placeholder={t('e.g. make it 20 cm shorter, gold legs instead of black')}
       />
-      <Text style={st.smallLabel}>Photos</Text>
+      <Text style={st.smallLabel}>{t('Photos')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
         {item.photos.map((p, k) => (
           <View key={`${p.path ?? p.localUri ?? ''}-${k}`}>
@@ -295,8 +296,8 @@ function ItemEditor({
         ))}
       </ScrollView>
       <View style={[st.row3, { marginTop: 8 }]}>
-        <Btn title="📷 Camera" kind="soft" busy={busy} onPress={() => onAddPhotos('camera')} style={{ flex: 1 }} />
-        <Btn title="🖼️ Gallery" kind="soft" busy={busy} onPress={() => onAddPhotos('library')} style={{ flex: 1 }} />
+        <Btn title={t('📷 Camera')} kind="soft" busy={busy} onPress={() => onAddPhotos('camera')} style={{ flex: 1 }} />
+        <Btn title={t('🖼️ Gallery')} kind="soft" busy={busy} onPress={() => onAddPhotos('library')} style={{ flex: 1 }} />
       </View>
     </View>
   );

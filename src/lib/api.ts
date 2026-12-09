@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
 import type { ActivityItem, Branch, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
+import { t } from './i18n';
 
 const ORDER_SELECT =
   '*, items:order_items(*, factory:factories(name, name_ar), issuer:profiles!order_items_issue_by_fkey(full_name)), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
@@ -185,7 +186,7 @@ export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: 
       setData(v);
       setError(null);
     } catch (e) {
-      setError((e as Error)?.message ?? 'Could not load');
+      setError((e as Error)?.message ?? t('Could not load'));
     }
   }, []);
 
@@ -318,7 +319,7 @@ export async function addFactory(name: string, phone: string | null, nameAr: str
   const { data: last } = await supabase.from('factories').select('sort').order('sort', { ascending: false }).limit(1);
   const sort = ((last?.[0]?.sort as number | undefined) ?? 0) + 1;
   const { error } = await supabase.from('factories').insert({ name: name.trim(), name_ar: nameAr?.trim() || null, phone: phone?.trim() || null, sort });
-  if (error) throw error.code === '23505' ? new Error('A factory with this name already exists') : error;
+  if (error) throw error.code === '23505' ? new Error(t('A factory with this name already exists')) : error;
 }
 export async function updateFactory(id: string, patch: Partial<Pick<Factory, 'name' | 'name_ar' | 'phone' | 'active'>>) {
   const { error } = await supabase.from('factories').update(patch).eq('id', id);

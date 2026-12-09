@@ -10,6 +10,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 import { factoryLabel, type Factory, type FactorySend, type Order, type OrderPayment, type OrderPrivate } from '@/lib/types';
 import { Banner, Btn, Loading, Photo, usePhotoUrls } from './ui';
+import { t, tn } from '@/lib/i18n';
 
 type Props = {
   visible: boolean;
@@ -45,7 +46,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
   // item id -> where it was already sent
   const sentTo = useMemo(() => {
     const m: Record<string, { name: string; at: string }[]> = {};
-    for (const s of sends) for (const id of s.item_ids) (m[id] ??= []).push({ name: s.factory ? factoryLabel(s.factory) : 'Factory', at: s.created_at });
+    for (const s of sends) for (const id of s.item_ids) (m[id] ??= []).push({ name: s.factory ? factoryLabel(s.factory) : t('Factory'), at: s.created_at });
     return m;
   }, [sends]);
 
@@ -62,7 +63,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
       onClose();
       await shareOrderPdf(order, priv, payments, { factory: { name: factory.name, nameAr: factory.name_ar, itemIds: ordered } });
     } catch (e) {
-      say('Could not make the factory PDF', friendlyError(e));
+      say(t('Could not make the factory PDF'), friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -72,12 +73,10 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
         <View style={st.head}>
-          <Text style={st.stepNo}>Step {step === 'items' ? 1 : 2} of 2</Text>
-          <Text style={st.title}>{step === 'items' ? 'Choose products' : 'Choose factory'}</Text>
+          <Text style={st.stepNo}>{t('Step {0} of 2', [step === 'items' ? 1 : 2])}</Text>
+          <Text style={st.title}>{step === 'items' ? t('Choose products') : t('Choose factory')}</Text>
           <Text style={st.sub}>
-            {step === 'items'
-              ? `${order.order_no} · tap the products to send. Prices are never shown to the factory.`
-              : `${picked.length} product${picked.length === 1 ? '' : 's'} from ${order.order_no}`}
+            {step === 'items' ? t('{0} · tap the products to send. Prices are never shown to the factory.', [order.order_no]) : tn(picked.length, '1 product from {1}', '{0} products from {1}', [order.order_no])}
           </Text>
         </View>
 
@@ -92,18 +91,18 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
             <>
               <View style={st.quick}>
                 <Pressable onPress={() => setPicked(items.map((i) => i.id))} hitSlop={8}>
-                  <Text style={st.link}>Select all</Text>
+                  <Text style={st.link}>{t('Select all')}</Text>
                 </Pressable>
                 <Pressable onPress={() => setPicked(items.filter((i) => !sentTo[i.id]).map((i) => i.id))} hitSlop={8}>
-                  <Text style={st.link}>Not sent yet</Text>
+                  <Text style={st.link}>{t('Not sent yet')}</Text>
                 </Pressable>
                 {[...new Map(items.filter((i) => i.factory && i.factory_id).map((i) => [i.factory_id!, i.factory!.name])).entries()].map(([fid, name]) => (
                   <Pressable key={fid} onPress={() => setPicked(items.filter((i) => i.factory_id === fid).map((i) => i.id))} hitSlop={8}>
-                    <Text style={st.link}>{name}&apos;s</Text>
+                    <Text style={st.link}>{t('{0}\'s', [name])}</Text>
                   </Pressable>
                 ))}
                 <Pressable onPress={() => setPicked([])} hitSlop={8}>
-                  <Text style={st.link}>Clear</Text>
+                  <Text style={st.link}>{t('Clear')}</Text>
                 </Pressable>
               </View>
               {items.map((it) => {
@@ -125,8 +124,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
                       {it.factory ? <Text style={st.src}>🏭 {factoryLabel(it.factory)}</Text> : null}
                       {(sentTo[it.id] ?? []).map((s, k) => (
                         <View key={k} style={st.sent}>
-                          <Text style={st.sentText}>
-                            ✓ Sent to {s.name} · {shortDate(new Date(s.at))}
+                          <Text style={st.sentText}>{t('✓ Sent to {0} · {1}', [s.name, shortDate(new Date(s.at))])}
                           </Text>
                         </View>
                       ))}
@@ -139,7 +137,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
           ) : !factories ? (
             <Loading />
           ) : !factories.length ? (
-            <Banner tone="warn" text="No factories yet. The owner can add them in 🏭 Factories." />
+            <Banner tone="warn" text={t('No factories yet. The owner can add them in 🏭 Factories.')} />
           ) : (
             factories.map((f) => {
               const on = f.id === factoryId;
@@ -160,9 +158,9 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
         <View style={st.bar}>
           {step === 'items' ? (
             <>
-              <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={onClose} />
+              <Btn title={t('Cancel')} kind="ghost" style={{ flex: 1 }} onPress={onClose} />
               <Btn
-                title={`Next (${picked.length})`}
+                title={t('Next ({0})', [picked.length])}
                 style={{ flex: 1.4 }}
                 disabled={!picked.length}
                 onPress={() => {
@@ -175,8 +173,8 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
             </>
           ) : (
             <>
-              <Btn title="Back" kind="ghost" style={{ flex: 1 }} onPress={() => setStep('items')} />
-              <Btn title="Make PDF" style={{ flex: 1.4 }} busy={busy} disabled={!factory} onPress={makePdf} />
+              <Btn title={t('Back')} kind="ghost" style={{ flex: 1 }} onPress={() => setStep('items')} />
+              <Btn title={t('Make PDF')} style={{ flex: 1.4 }} busy={busy} disabled={!factory} onPress={makePdf} />
             </>
           )}
         </View>

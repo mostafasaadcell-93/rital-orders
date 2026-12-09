@@ -7,12 +7,16 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { LiveEventsProvider } from '@/lib/live-events';
 import { outboxJobs, syncOutbox } from '@/lib/outbox';
 import { C } from '@/lib/theme';
+import { t } from '@/lib/i18n';
+import { LangRoot } from '@/components/Lang';
 
 export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <Gate />
+      <LangRoot>
+        <Gate />
+      </LangRoot>
     </AuthProvider>
   );
 }
@@ -49,7 +53,7 @@ function Gate() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Protected guard={!isManager && !isWorker}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
-          <Stack.Screen name="login" options={{ title: 'Log in' }} />
+          <Stack.Screen name="login" options={{ title: t('Log in') }} />
         </Stack.Protected>
         <Stack.Protected guard={isManager}>
           <Stack.Screen name="(owner)" options={{ headerShown: false }} />

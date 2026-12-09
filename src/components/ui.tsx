@@ -15,6 +15,7 @@ import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { photoUrls } from '@/lib/photos';
 import { C, R, STATUS } from '@/lib/theme';
 import type { OrderStatus } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 // ---------- logo (same 3 circles as the website) ----------
 export function Logo({ width = 120 }: { width?: number }) {
@@ -126,7 +127,7 @@ export function StatusPill({ status }: { status: OrderStatus }) {
   const st = STATUS[status];
   return (
     <View style={[s.pill, { backgroundColor: st.bg }]}>
-      <Text style={[s.pillText, { color: st.fg }]}>{st.label}</Text>
+      <Text style={[s.pillText, { color: st.fg }]}>{t(st.label)}</Text>
     </View>
   );
 }

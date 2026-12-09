@@ -11,6 +11,7 @@ import { supabase } from './supabase';
 import { C, R } from './theme';
 import { eventText } from './event-text';
 import type { OrderEvent } from './types';
+import { t } from '@/lib/i18n';
 
 type Toast = { id: number; icon: string; title: string; body: string; href: string };
 
@@ -41,38 +42,38 @@ async function brief(orderId: string): Promise<Brief | null> {
   return (data as unknown as Brief) ?? null;
 }
 
-const itemName = (ev: OrderEvent, o: Brief) => (o.items ?? []).find((i) => i.id === ev.item_id)?.name.split('\n')[0] ?? 'a product';
+const itemName = (ev: OrderEvent, o: Brief) => (o.items ?? []).find((i) => i.id === ev.item_id)?.name.split('\n')[0] ?? t('a product');
 
 function ownerToast(ev: OrderEvent, o: Brief, who: string): Omit<Toast, 'id'> | null {
   const href = `/order/${o.id}`;
   const items = o.items ?? [];
-  const progress = `${items.filter((i) => i.received_at).length}/${items.length} received`;
-  if (ev.kind === 'item_received') return { icon: '☑️', title: `${o.order_no}: ${itemName(ev, o)} arrived`, body: `${who} · ${progress} · ${o.client_name}`, href };
-  if (ev.kind === 'item_unreceived') return { icon: '↩️', title: `${o.order_no}: ${itemName(ev, o)} switched OFF`, body: `${who} · ${progress}`, href };
-  if (ev.kind === 'item_issue') return { icon: '⚠️', title: `Problem on ${o.order_no}: ${itemName(ev, o)}`, body: `${who}: ${ev.note ?? ''}`, href };
-  if (ev.kind === 'taken') return { icon: '👷', title: `${who} took ${o.order_no}`, body: `${o.client_name} · ${o.branch?.name ?? ''}`, href };
-  if (ev.kind === 'in_stock') return { icon: '📦', title: `${o.order_no} is all in stock`, body: `Every product received · ${o.client_name}`, href };
-  if (ev.kind === 'delivered') return { icon: '✅', title: `${o.order_no} delivered`, body: `${who} · ${o.client_name}`, href };
+  const progress = t('{0}/{1} received', [items.filter((i) => i.received_at).length, items.length]);
+  if (ev.kind === 'item_received') return { icon: '☑️', title: t('{0}: {1} arrived', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress} · ${o.client_name}`, href };
+  if (ev.kind === 'item_unreceived') return { icon: '↩️', title: t('{0}: {1} switched OFF', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress}`, href };
+  if (ev.kind === 'item_issue') return { icon: '⚠️', title: t('Problem on {0}: {1}', [o.order_no, itemName(ev, o)]), body: `${who}: ${ev.note ?? ''}`, href };
+  if (ev.kind === 'taken') return { icon: '👷', title: t('{0} took {1}', [who, o.order_no]), body: `${o.client_name} · ${o.branch?.name ? t(o.branch.name) : ''}`, href };
+  if (ev.kind === 'in_stock') return { icon: '📦', title: t('{0} is all in stock', [o.order_no]), body: t('Every product received · {0}', [o.client_name]), href };
+  if (ev.kind === 'delivered') return { icon: '✅', title: t('{0} delivered', [o.order_no]), body: `${who} · ${o.client_name}`, href };
   return null;
 }
 
 // there is one worker: he hears about every change the owner/employees make (not his own)
 function workerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
   const href = `/job/${o.id}`;
-  if (ev.kind === 'created') return { icon: '🆕', title: `New order ${o.order_no ?? ''}`, body: `${o.branch?.name ?? ''} · ${o.title}`, href };
-  if (ev.kind === 'edited') return { icon: '✏️', title: `${o.order_no} was edited`, body: 'The owner changed this order. Check the details.', href };
-  if (ev.kind === 'item_issue_fixed') return { icon: '👍', title: `${o.order_no}: problem fixed`, body: eventText({ ...ev, item: { name: itemName(ev, o) } }).label, href };
+  if (ev.kind === 'created') return { icon: '🆕', title: t('New order {0}', [o.order_no ?? '']), body: `${o.branch?.name ? t(o.branch.name) : ''} · ${o.title}`, href };
+  if (ev.kind === 'edited') return { icon: '✏️', title: t('{0} was edited', [o.order_no]), body: t('The owner changed this order. Check the details.'), href };
+  if (ev.kind === 'item_issue_fixed') return { icon: '👍', title: t('{0}: problem fixed', [o.order_no]), body: eventText({ ...ev, item: { name: itemName(ev, o) } }).label, href };
   if (ev.kind === 'pending' || ev.kind === 'in_stock' || ev.kind === 'delivered') {
-    const label = ev.kind === 'pending' ? 'Pending' : ev.kind === 'in_stock' ? 'In Stock' : 'Delivered';
-    return { icon: '⚠️', title: `${o.order_no} set to ${label}`, body: 'The owner changed the status.', href };
+    const label = t(ev.kind === 'pending' ? 'Pending' : ev.kind === 'in_stock' ? 'In Stock' : 'Delivered');
+    return { icon: '⚠️', title: t('{0} set to {1}', [o.order_no, label]), body: t('The owner changed the status.'), href };
   }
   return null;
 }
 
 async function whoName(id: string | null | undefined) {
-  if (!id) return 'The worker';
+  if (!id) return t('The worker');
   const { data } = await supabase.from('profiles').select('full_name').eq('id', id).maybeSingle();
-  return (data?.full_name as string | undefined) ?? 'The worker';
+  return (data?.full_name as string | undefined) ?? t('The worker');
 }
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
@@ -123,8 +124,8 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         if (!ev.order_id || ev.by_user === me) return; // never tell people about their own actions
         const o = await brief(ev.order_id);
         if (!o) return;
-        const t = role === 'worker' ? workerToast(ev, o) : ownerToast(ev, o, await whoName(ev.by_user)); // owners + employees
-        if (t) push(t);
+        const toastNow = role === 'worker' ? workerToast(ev, o) : ownerToast(ev, o, await whoName(ev.by_user)); // owners + employees
+        if (toastNow) push(toastNow);
       })
       .subscribe();
     return () => {

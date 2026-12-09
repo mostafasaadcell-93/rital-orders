@@ -7,6 +7,8 @@ import { cachedBranches, fetchBranches } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { C, R } from '@/lib/theme';
 import type { Branch } from '@/lib/types';
+import { t } from '@/lib/i18n';
+import { LangToggle } from '@/components/Lang';
 
 export default function Branches() {
   const router = useRouter();
@@ -29,10 +31,13 @@ export default function Branches() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20 }} contentInsetAdjustmentBehavior="automatic">
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <LangToggle />
+      </View>
       <View style={{ alignItems: 'center', marginVertical: 12 }}>
         <Logo width={110} />
-        <Text style={st.hello}>Hi {profile?.full_name?.split(' ')[0] ?? ''} 👋</Text>
-        <Text style={st.sub}>Which branch are you working on?</Text>
+        <Text style={st.hello}>{t('Hi {0} 👋', [profile?.full_name?.split(' ')[0] ?? ''])}</Text>
+        <Text style={st.sub}>{t('Which branch are you working on?')}</Text>
       </View>
       {err && !branches.length ? <Banner tone="error" text={err} /> : null}
       {!branches.length && !err ? <Loading /> : null}
@@ -42,19 +47,18 @@ export default function Branches() {
             <BranchLogo id={b.id} height={40} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[st.name, b.id === branchId && { color: C.white }]}>{b.name}</Text>
+            <Text style={[st.name, b.id === branchId && { color: C.white }]}>{t(b.name)}</Text>
             <Text style={[st.brand, b.id === branchId && { color: '#F3D9DA' }]}>
-              {b.brand} · orders {b.short}-0001
-            </Text>
+              {t('{0} · orders {1}-0001', [b.brand, b.short])}</Text>
           </View>
           <Text style={[st.arrow, b.id === branchId && { color: C.white }]}>›</Text>
         </Pressable>
       ))}
       <View style={{ marginTop: 24, gap: 10 }}>
-        <Btn title="🔔 Activity (all branches)" kind="ghost" onPress={() => router.push('/activity')} />
-        <Btn title="🏭 Factories" kind="ghost" onPress={() => router.push('/factories')} />
-        <Btn title="👥 Team (workers & employees)" kind="ghost" onPress={() => router.push('/workers')} />
-        <Btn title="👤 My account & password" kind="soft" onPress={() => router.push('/account')} />
+        <Btn title={t('🔔 Activity (all branches)')} kind="ghost" onPress={() => router.push('/activity')} />
+        <Btn title={t('🏭 Factories')} kind="ghost" onPress={() => router.push('/factories')} />
+        <Btn title={t('👥 Team (workers & employees)')} kind="ghost" onPress={() => router.push('/workers')} />
+        <Btn title={t('👤 My account & password')} kind="soft" onPress={() => router.push('/account')} />
       </View>
     </ScrollView>
   );

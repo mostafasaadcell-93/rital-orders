@@ -2,6 +2,7 @@ import { markDelivered, markReceived } from './api';
 import { friendlyError } from './supabase';
 import type { Order } from './types';
 import { ask, say } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 export type NextAction = { label: string; run: () => Promise<void>; confirm?: string } | null;
 
@@ -12,9 +13,9 @@ export function nextAction(o: Order): NextAction {
   if (o.status === 'delivered') return null;
   if (o.status === 'pending') {
     if ((o.items?.length ?? 0) > 0) return null; // the product switches do it
-    return { label: '📦 Received from factory', run: () => markReceived(o.id), confirm: 'The furniture arrived in the stock?' };
+    return { label: t('📦 Received from factory'), run: () => markReceived(o.id), confirm: t('The furniture arrived in the stock?') };
   }
-  return { label: '🚚 Packaged & on the truck', run: () => markDelivered(o.id), confirm: 'Packaged and handed to the truck? This finishes the order.' };
+  return { label: t('🚚 Packaged & on the truck'), run: () => markDelivered(o.id), confirm: t('Packaged and handed to the truck? This finishes the order.') };
 }
 
 // "2/4" received
@@ -24,13 +25,13 @@ export function receivedCount(o: Order) {
 }
 
 export async function doAction(a: NonNullable<NextAction>): Promise<boolean> {
-  if (a.confirm && !(await ask('Are you sure?', a.confirm, 'Yes'))) return false;
+  if (a.confirm && !(await ask(t('Are you sure?'), a.confirm, t('Yes')))) return false;
   try {
     await a.run();
     return true;
   } catch (e) {
     const m = friendlyError(e);
-    say('Could not update', m);
+    say(t('Could not update'), m);
     return false;
   }
 }

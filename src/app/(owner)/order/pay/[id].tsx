@@ -8,6 +8,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Order } from '@/lib/types';
 import { ask, say } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 const METHODS = ['Cash', 'Whish', 'OMT', 'Card', 'Bank transfer'];
 
@@ -25,7 +26,7 @@ export default function RecordPayment() {
   useEffect(() => {
     Promise.all([fetchOrder(id), fetchPrivate(id), fetchPayments(id)])
       .then(([o, p, pays]) => {
-        if (!o) return setErr('This order no longer exists.');
+        if (!o) return setErr(t('This order no longer exists.'));
         const mm = computeMoney(o, p, pays);
         setOrder(o);
         setM(mm);
@@ -36,9 +37,9 @@ export default function RecordPayment() {
 
   async function save() {
     const a = num(amount);
-    if (a <= 0) return say('Amount', 'Enter how much the client paid.');
+    if (a <= 0) return say(t('Amount'), t('Enter how much the client paid.'));
     if (m && a > m.balance + 0.001) {
-      const ok = await ask('More than the balance', `The balance is ${money(m.balance)}. Record ${money(a)} anyway?`, 'Record');
+      const ok = await ask(t('More than the balance'), t('The balance is {0}. Record {1} anyway?', [money(m.balance), money(a)]), t('Record'));
       if (!ok) return;
     }
     setBusy(true);
@@ -46,7 +47,7 @@ export default function RecordPayment() {
       await addPayment(id, Math.round(a * 100) / 100, method || null, note.trim() || null);
       router.back();
     } catch (e) {
-      say('Could not save', friendlyError(e));
+      say(t('Could not save'), friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -62,19 +63,19 @@ export default function RecordPayment() {
           <Text style={st.no}>{order.order_no}</Text>
           <Text style={st.client}>{order.client_name}</Text>
           <View style={st.grid}>
-            <Cell k="Total" v={money(m.total)} />
-            <Cell k="Paid so far" v={money(m.paid)} />
-            <Cell k="Balance" v={money(m.balance)} wine />
+            <Cell k={t('Total')} v={money(m.total)} />
+            <Cell k={t('Paid so far')} v={money(m.paid)} />
+            <Cell k={t('Balance')} v={money(m.balance)} wine />
           </View>
         </Card>
-        <Field label="Amount paid now ($)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" autoFocus={!full} />
-        {m.balance > 0 ? <Btn title={`Full balance: ${money(m.balance)}`} kind="soft" onPress={() => setAmount(String(m.balance))} style={{ marginBottom: 14 }} /> : null}
-        <Text style={st.label}>Method</Text>
-        <Chips value={method} onChange={setMethod} options={METHODS.map((x) => ({ value: x, label: x }))} />
+        <Field label={t('Amount paid now ($)')} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" autoFocus={!full} />
+        {m.balance > 0 ? <Btn title={t('Full balance: {0}', [money(m.balance)])} kind="soft" onPress={() => setAmount(String(m.balance))} style={{ marginBottom: 14 }} /> : null}
+        <Text style={st.label}>{t('Method')}</Text>
+        <Chips value={method} onChange={setMethod} options={METHODS.map((x) => ({ value: x, label: t(x) }))} />
         <View style={{ height: 14 }} />
-        <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. paid on delivery" />
-        <Btn title="Save payment" big busy={busy} onPress={save} />
-        <Text style={st.hint}>🔒 Only you see payments. Needs internet.</Text>
+        <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. paid on delivery')} />
+        <Btn title={t('Save payment')} big busy={busy} onPress={save} />
+        <Text style={st.hint}>{t('🔒 Only you see payments. Needs internet.')}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

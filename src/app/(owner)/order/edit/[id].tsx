@@ -6,6 +6,7 @@ import { cachedBranches, fetchOrder, fetchPrivate } from '@/lib/api';
 import { orderToDraft, readAutosave } from '@/lib/drafts';
 import { outboxJob, saveToOutbox } from '@/lib/outbox';
 import type { DraftOrder } from '@/lib/types';
+import { t } from '@/lib/i18n';
 
 export default function EditOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,8 +18,8 @@ export default function EditOrder() {
   useEffect(() => {
     if (draft) return;
     Promise.all([fetchOrder(id), fetchPrivate(id)])
-      .then(([o, p]) => (o ? setDraft(orderToDraft(o, p)) : setErr('This order no longer exists.')))
-      .catch(() => setErr('No internet: this order is not saved on this phone, so it cannot be edited offline.'));
+      .then(([o, p]) => (o ? setDraft(orderToDraft(o, p)) : setErr(t('This order no longer exists.'))))
+      .catch(() => setErr(t('No internet: this order is not saved on this phone, so it cannot be edited offline.')));
   }, [id, draft]);
 
   if (err) return <Banner tone="error" text={err} />;
@@ -27,7 +28,7 @@ export default function EditOrder() {
     <OrderForm
       initial={draft}
       autosaveKey={key}
-      branchName={cachedBranches().find((b) => b.id === draft.branch_id)?.name ?? ''}
+      branchName={t(cachedBranches().find((b) => b.id === draft.branch_id)?.name ?? '')}
       onSave={(d) => {
         saveToOutbox(d);
         router.back();

@@ -9,6 +9,8 @@ import { dayOnly, when } from '@/lib/format';
 import { C } from '@/lib/theme';
 import type { Order } from '@/lib/types';
 import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
+import { t, tn } from '@/lib/i18n';
+import { LangToggle } from '@/components/Lang';
 
 type Tab = 'waiting' | 'stock' | 'done';
 
@@ -41,11 +43,14 @@ export default function Jobs() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          title: `Hi ${profile?.full_name.split(' ')[0] ?? ''} 🔧`,
+          title: t('Hi {0} 🔧', [profile?.full_name.split(' ')[0] ?? '']),
           headerRight: () => (
-            <Pressable onPress={signOut} hitSlop={10}>
-              <Text style={{ color: C.wine, fontWeight: '700' }}>Log out</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 6 }}>
+              <LangToggle />
+              <Pressable onPress={signOut} hitSlop={10}>
+                <Text style={{ color: C.wine, fontWeight: '700' }}>{t('Log out')}</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -57,21 +62,21 @@ export default function Jobs() {
         refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
         ListHeaderComponent={
           <View style={{ marginBottom: 14, gap: 10 }}>
-            {live.error ? <Banner tone="warn" text="No internet. Connect to update orders." /> : null}
+            {live.error ? <Banner tone="warn" text={t('No internet. Connect to update orders.')} /> : null}
             <Chips<Tab>
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'waiting', label: `⏳ From factory ${lists.waiting.length}` },
-                { value: 'stock', label: `📦 In stock ${lists.stock.length}` },
-                { value: 'done', label: '✅ Delivered' },
+                { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
+                { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
+                { value: 'done', label: t('✅ Delivered') },
               ]}
             />
             {branches.length ? (
               <Chips
                 value={branch}
                 onChange={setBranch}
-                options={[{ value: 'all', label: 'All branches' }, ...branches.map((b) => ({ value: b.id, label: b.name }))]}
+                options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]}
               />
             ) : null}
           </View>
@@ -79,8 +84,8 @@ export default function Jobs() {
         ListEmptyComponent={
           live.data ? (
             <Empty
-              title={tab === 'waiting' ? 'Nothing waiting from factories 🎉' : tab === 'stock' ? 'Nothing in stock to deliver' : 'Nothing delivered lately'}
-              text={tab === 'waiting' ? undefined : tab === 'stock' ? 'Orders land here when all their products are switched ON.' : undefined}
+              title={tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
+              text={tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : undefined}
             />
           ) : live.error ? undefined : (
             <Loading />
@@ -105,11 +110,11 @@ export default function Jobs() {
                   <Text style={st.client}>👤 {o.client_name}</Text>
                   <View style={[st.top, { marginTop: 6, justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }]}>
                     <BranchTag id={o.branch_id} name={o.branch?.name} />
-                    <Tag text={`${o.items?.length ?? 0} item${o.items?.length === 1 ? '' : 's'}`} />
+                    <Tag text={tn(o.items?.length ?? 0, '1 item', '{0} items')} />
                     {o.delivery_date && o.status !== 'delivered' ? <Tag text={`🚚 ${dayOnly(o.delivery_date)}`} /> : null}
                   </View>
                   {o.status !== 'delivered' ? <ReceivedProgress {...rc} compact /> : null}
-                  {o.status === 'delivered' ? <Text style={st.meta}>Delivered {when(o.delivered_at)} by {o.taker?.full_name ?? '—'}</Text> : null}
+                  {o.status === 'delivered' ? <Text style={st.meta}>{t('Delivered {0} by {1}', [when(o.delivered_at), o.taker?.full_name ?? '—'])}</Text> : null}
                 </View>
               </View>
               {a ? (

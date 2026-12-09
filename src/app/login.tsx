@@ -4,6 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { Banner, Btn, Field } from '@/components/ui';
 import { friendlyError, supabase, workerEmail } from '@/lib/supabase';
 import { C } from '@/lib/theme';
+import { t } from '@/lib/i18n';
+import { LangToggle } from '@/components/Lang';
 
 export default function Login() {
   const { role = 'worker' } = useLocalSearchParams<{ role?: string }>();
@@ -16,7 +18,7 @@ export default function Login() {
 
   async function submit() {
     setErr(null);
-    if (!id.trim() || !secret) return setErr(isOwner ? 'Enter your email and password.' : 'Enter your username and PIN.');
+    if (!id.trim() || !secret) return setErr(isOwner ? t('Enter your email and password.') : t('Enter your username and PIN.'));
     setBusy(true);
     const email = isOwner ? id.trim().toLowerCase() : workerEmail(id);
     const { error } = await supabase.auth.signInWithPassword({ email, password: secret });
@@ -27,36 +29,36 @@ export default function Login() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: isOwner ? 'Owner login' : isEmployee ? 'Employee login' : 'Worker login' }} />
+      <Stack.Screen options={{ title: isOwner ? t('Owner login') : isEmployee ? t('Employee login') : t('Worker login'), headerRight: () => <LangToggle /> }} />
       <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 26, fontWeight: '800', color: C.ink, marginBottom: 6 }}>
-          {isOwner ? 'Welcome back 👑' : isEmployee ? 'Welcome 🧾' : 'Ready to work 🔧'}
+          {isOwner ? t('Welcome back 👑') : isEmployee ? t('Welcome 🧾') : t('Ready to work 🔧')}
         </Text>
         <Text style={{ color: C.muted, marginBottom: 24, fontSize: 15 }}>
-          {isOwner ? 'Log in with your owner email and password.' : 'Log in with the username and 6-digit PIN the owner gave you.'}
+          {isOwner ? t('Log in with your owner email and password.') : t('Log in with the username and 6-digit PIN the owner gave you.')}
         </Text>
         {err ? <Banner tone="error" text={err} /> : null}
         <Field
-          label={isOwner ? 'Email' : 'Username'}
+          label={isOwner ? t('Email') : t('Username')}
           value={id}
           onChangeText={setId}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType={isOwner ? 'email-address' : 'default'}
-          placeholder={isOwner ? 'owner@email.com' : 'e.g. ali'}
+          placeholder={isOwner ? t('owner@email.com') : t('e.g. ali')}
           textContentType={isOwner ? 'username' : 'none'}
         />
         <Field
-          label={isOwner ? 'Password' : 'PIN'}
+          label={isOwner ? t('Password') : t('PIN')}
           value={secret}
           onChangeText={setSecret}
           secureTextEntry
           keyboardType={isOwner ? 'default' : 'number-pad'}
           maxLength={isOwner ? undefined : 6}
-          placeholder={isOwner ? 'Password' : '6 digits'}
+          placeholder={isOwner ? t('Password') : t('6 digits')}
           onSubmitEditing={submit}
         />
-        <Btn title="Log in" onPress={submit} busy={busy} big style={{ marginTop: 8 }} />
+        <Btn title={t('Log in')} onPress={submit} busy={busy} big style={{ marginTop: 8 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

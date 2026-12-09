@@ -9,6 +9,7 @@ import { say } from '@/lib/dialog';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Factory } from '@/lib/types';
+import { t, tn } from '@/lib/i18n';
 
 export default function Factories() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function Factories() {
   );
 
   async function add() {
-    if (name.trim().length < 2) return say('Name', 'Enter the factory name.');
+    if (name.trim().length < 2) return say(t('Name'), t('Enter the factory name.'));
     setBusy(true);
     try {
       await addFactory(name, phone, nameAr);
@@ -50,7 +51,7 @@ export default function Factories() {
       setAdding(false);
       await load();
     } catch (e) {
-      say('Could not add', friendlyError(e));
+      say(t('Could not add'), friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -72,10 +73,10 @@ export default function Factories() {
           }}
         />
       }>
-      <Text style={st.intro}>Each factory keeps the history of the order PDFs sent to it (products only, no prices).</Text>
+      <Text style={st.intro}>{t('Each factory keeps the history of the order PDFs sent to it (products only, no prices).')}</Text>
       {err ? <Banner tone="error" text={err} /> : null}
       {!list && !err ? <Loading /> : null}
-      {list && !list.length ? <Empty title="No factories yet" text={isOwner ? 'Add the first one below.' : 'The owner adds them.'} /> : null}
+      {list && !list.length ? <Empty title={t('No factories yet')} text={isOwner ? t('Add the first one below.') : t('The owner adds them.')} /> : null}
 
       {list?.map((f) => (
         <Card key={f.id} onPress={() => router.push(`/factory/${f.id}`)}>
@@ -86,26 +87,26 @@ export default function Factories() {
               {f.name_ar ? <Text style={st.ar}>{f.name_ar}</Text> : null}
               {f.phone ? <Text style={st.phone}>{f.phone}</Text> : null}
             </View>
-            <Tag text={`${counts[f.id] ?? 0} PDF${(counts[f.id] ?? 0) === 1 ? '' : 's'}`} color={C.wine} bg={C.wineSoft} />
+            <Tag text={tn(counts[f.id] ?? 0, '1 PDF', '{0} PDFs')} color={C.wine} bg={C.wineSoft} />
             <Text style={st.arrow}>›</Text>
           </View>
         </Card>
       ))}
 
       {isOwner ? (
-        <Section title="Add a factory">
+        <Section title={t('Add a factory')}>
           {adding ? (
             <Card>
-              <Field label="Name (English)" value={name} onChangeText={setName} placeholder="e.g. Mohamad Assaf" />
-              <Field label="Name (Arabic)" value={nameAr} onChangeText={setNameAr} placeholder="مثال: محمد عساف" style={{ textAlign: 'right' }} />
-              <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+961 ..." />
+              <Field label={t('Name (English)')} value={name} onChangeText={setName} placeholder={t('e.g. Mohamad Assaf')} />
+              <Field label={t('Name (Arabic)')} value={nameAr} onChangeText={setNameAr} placeholder="مثال: محمد عساف" style={{ textAlign: 'right' }} />
+              <Field label={t('Phone (optional)')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+961 ..." />
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={() => setAdding(false)} />
-                <Btn title="Add factory" style={{ flex: 1.3 }} busy={busy} onPress={add} />
+                <Btn title={t('Cancel')} kind="ghost" style={{ flex: 1 }} onPress={() => setAdding(false)} />
+                <Btn title={t('Add factory')} style={{ flex: 1.3 }} busy={busy} onPress={add} />
               </View>
             </Card>
           ) : (
-            <Btn title="＋ Add factory" kind="ghost" onPress={() => setAdding(true)} />
+            <Btn title={t('＋ Add factory')} kind="ghost" onPress={() => setAdding(true)} />
           )}
         </Section>
       ) : null}

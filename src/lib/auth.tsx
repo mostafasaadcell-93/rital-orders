@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
 import type { Profile } from './types';
+import { t } from './i18n';
 
 type AuthState = {
   ready: boolean;
@@ -52,10 +53,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // offline: keep working with the last known profile
       const cached = readJSON<Profile>(PROFILE_KEY);
       if (cached && cached.id === s.user.id) setProfile(cached);
-      else setProfileError('Could not load your account. Check the internet.');
+      else setProfileError(t('Could not load your account. Check the internet.'));
     } else {
       setProfile(null);
-      setProfileError('This login has no account in the app yet. Ask the owner.');
+      setProfileError(t('This login has no account in the app yet. Ask the owner.'));
     }
   }, []);
 

@@ -1,35 +1,42 @@
 // 12-hour times, short dates, money. Written by hand so every phone shows the same thing.
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Arabic or English follows the app language (PDFs pass 'en').
+import { getLang, type Lang } from './i18n';
 
-export function time12(d: Date): string {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const month = (i: number, lang: Lang) => (lang === 'ar' ? MONTHS_AR : MONTHS)[i];
+
+export function time12(d: Date, lang: Lang = getLang()): string {
   let h = d.getHours();
   const m = d.getMinutes();
-  const ap = h >= 12 ? 'PM' : 'AM';
+  const ap = lang === 'ar' ? (h >= 12 ? 'م' : 'ص') : h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
   return `${h}:${String(m).padStart(2, '0')} ${ap}`;
 }
 
-export function shortDate(d: Date): string {
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+export function shortDate(d: Date, lang: Lang = getLang()): string {
+  return `${d.getDate()} ${month(d.getMonth(), lang)} ${d.getFullYear()}`;
 }
 
 export function when(iso: string | null | undefined): string {
+  const ar = getLang() === 'ar';
   if (!iso) return '';
   const d = new Date(iso);
   const now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
   const y = new Date(now);
   y.setDate(now.getDate() - 1);
-  if (sameDay) return `Today, ${time12(d)}`;
-  if (d.toDateString() === y.toDateString()) return `Yesterday, ${time12(d)}`;
-  return `${shortDate(d)}, ${time12(d)}`;
+  const comma = ar ? '،' : ',';
+  if (sameDay) return `${ar ? 'اليوم' : 'Today'}${comma} ${time12(d)}`;
+  if (d.toDateString() === y.toDateString()) return `${ar ? 'أمس' : 'Yesterday'}${comma} ${time12(d)}`;
+  return `${shortDate(d)}${comma} ${time12(d)}`;
 }
 
-export function dayOnly(isoDate: string | null | undefined): string {
+export function dayOnly(isoDate: string | null | undefined, lang: Lang = getLang()): string {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);
   if (!y || !m || !d) return isoDate;
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return `${d} ${month(m - 1, lang)} ${y}`;
 }
 
 export const num = (s: string | number | null | undefined): number => {

@@ -9,6 +9,7 @@ import { dayOnly, when } from '@/lib/format';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
+import { t } from '@/lib/i18n';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,14 +19,14 @@ export default function Job() {
 
   if (!live.data) return live.error ? <Banner tone="error" text={friendlyError(live.error)} /> : <Loading />;
   const o = live.data.o;
-  if (!o) return <Empty title="Order not found" text="The owner may have removed it." />;
+  if (!o) return <Empty title={t('Order not found')} text={t('The owner may have removed it.')} />;
 
   const a = nextAction(o);
   const rc = receivedCount(o);
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: o.order_no ?? 'Order' }} />
+      <Stack.Screen options={{ title: o.order_no ?? t('Order') }} />
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 130 }}
         contentInsetAdjustmentBehavior="automatic"
@@ -36,8 +37,8 @@ export default function Job() {
             <StatusPill status={o.status} />
           </View>
           <Text style={st.title}>{o.title}</Text>
-          <Text style={st.client}>👤 Client: {o.client_name}</Text>
-          {o.delivery_date ? <Text style={st.line}>🚚 Delivery: {dayOnly(o.delivery_date)}</Text> : null}
+          <Text style={st.client}>{t('👤 Client: {0}', [o.client_name])}</Text>
+          {o.delivery_date ? <Text style={st.line}>{t('🚚 Delivery: {0}', [dayOnly(o.delivery_date)])}</Text> : null}
           {o.notes ? (
             <View style={st.notes}>
               <Text style={st.notesText}>📝 {o.notes}</Text>
@@ -47,23 +48,21 @@ export default function Job() {
 
         <Card>
           {o.status === 'delivered' ? (
-            <Text style={st.who}>✅ Delivered {when(o.delivered_at)} by {o.taker?.full_name ?? '—'}</Text>
+            <Text style={st.who}>{t('✅ Delivered {0} by {1}', [when(o.delivered_at), o.taker?.full_name ?? '—'])}</Text>
           ) : (
             <>
               <ReceivedProgress {...rc} />
               <Text style={[st.line, { marginTop: 8 }]}>
-                {o.status === 'in_stock'
-                  ? `📦 All in the stock since ${when(o.received_at)}. Pack it and deliver.`
-                  : 'Switch ON each product below when it arrives from its factory.'}
+                {o.status === 'in_stock' ? t('📦 All in the stock since {0}. Pack it and deliver.', [when(o.received_at)]) : t('Switch ON each product below when it arrives from its factory.')}
               </Text>
             </>
           )}
           {o.branch?.phone ? (
-            <Btn title={`📞 Call ${o.branch.name}`} kind="soft" style={{ marginTop: 12 }} onPress={() => Linking.openURL(`tel:${o.branch!.phone}`)} />
+            <Btn title={t('📞 Call {0}', [t(o.branch.name)])} kind="soft" style={{ marginTop: 12 }} onPress={() => Linking.openURL(`tel:${o.branch!.phone}`)} />
           ) : null}
         </Card>
 
-        <Section title={`Products (${o.items?.length ?? 0})`}>
+        <Section title={t('Products ({0})', [o.items?.length ?? 0])}>
           <TrackedItems items={o.items ?? []} status={o.status} mode="worker" onChanged={live.reload} />
         </Section>
       </ScrollView>

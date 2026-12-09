@@ -7,6 +7,7 @@ import { cachedBranches } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { readAutosave } from '@/lib/drafts';
 import { saveToOutbox } from '@/lib/outbox';
+import { t } from '@/lib/i18n';
 
 const KEY = 'ro.unsaved.new';
 
@@ -33,8 +34,8 @@ export default function NewOrder() {
     <View style={{ flex: 1 }}>
       {restored && formKey === 0 ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-          <Banner tone="warn" text="We brought back the order you were typing before. Continue, or start a new one." />
-          <Btn title="Start fresh" kind="ghost" onPress={startFresh} />
+          <Banner tone="warn" text={t('We brought back the order you were typing before. Continue, or start a new one.')} />
+          <Btn title={t('Start fresh')} kind="ghost" onPress={startFresh} />
         </View>
       ) : null}
       <OrderForm

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { C } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 export default function WorkerLayout() {
   return (
@@ -13,8 +14,8 @@ export default function WorkerLayout() {
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: C.bg },
       }}>
-      <Stack.Screen name="jobs" options={{ title: 'Stock orders' }} />
-      <Stack.Screen name="job/[id]" options={{ title: 'Order' }} />
+      <Stack.Screen name="jobs" options={{ title: t('Stock orders') }} />
+      <Stack.Screen name="job/[id]" options={{ title: t('Order') }} />
     </Stack>
   );
 }

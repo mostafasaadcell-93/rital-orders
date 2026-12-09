@@ -1,4 +1,5 @@
 // One place for how a history line reads (order history, Activity page, live banners).
+import { t } from './i18n';
 import type { OrderEvent } from './types';
 
 const BASE: Record<string, { icon: string; label: string }> = {
@@ -16,11 +17,12 @@ const BASE: Record<string, { icon: string; label: string }> = {
 };
 
 export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {
-  const t = BASE[e.kind] ?? { icon: '•', label: e.kind };
-  const product = e.item?.name ? e.item.name.split('\n')[0] : e.kind.startsWith('item_') ? 'a removed product' : null;
+  const base = BASE[e.kind] ?? { icon: '•', label: e.kind };
+  const product = e.item?.name ? e.item.name.split('\n')[0] : e.kind.startsWith('item_') ? t('a removed product') : null;
+  const label = t(base.label);
   return {
-    icon: t.icon,
-    label: product ? `${t.label}: ${product}` : t.label,
+    icon: base.icon,
+    label: product ? `${label}: ${product}` : label,
     note: e.kind === 'item_issue' && e.note ? e.note : null, // the worker's message
   };
 }

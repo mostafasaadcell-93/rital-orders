@@ -1,6 +1,7 @@
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+import { t } from './i18n';
 
 export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 // Accept either name: the new "publishable" key or the legacy "anon" key both work here.
@@ -30,16 +31,16 @@ export const workerEmail = (username: string) => `${username.trim().toLowerCase(
 // Turn database errors into words a worker understands
 export function friendlyError(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e);
-  if (msg.includes('ALREADY_TAKEN:')) return `Already taken by ${msg.split('ALREADY_TAKEN:')[1].trim()}. Pick another order.`;
-  if (msg.includes('NOT_YOURS_OR_WRONG_STEP')) return 'This order changed. Pull down to refresh.';
-  if (msg.includes('ALREADY_DELIVERED')) return 'This order is already delivered.';
-  if (msg.includes('NOT_ALL_RECEIVED')) return 'Switch ON every product first.';
-  if (msg.includes('EMPTY_MESSAGE')) return 'Write what the problem is.';
+  if (msg.includes('ALREADY_TAKEN:')) return t('Already taken by {0}. Pick another order.', [msg.split('ALREADY_TAKEN:')[1].trim()]);
+  if (msg.includes('NOT_YOURS_OR_WRONG_STEP')) return t('This order changed. Pull down to refresh.');
+  if (msg.includes('ALREADY_DELIVERED')) return t('This order is already delivered.');
+  if (msg.includes('NOT_ALL_RECEIVED')) return t('Switch ON every product first.');
+  if (msg.includes('EMPTY_MESSAGE')) return t('Write what the problem is.');
   if (/set_item_received|report_item_issue|clear_item_issue/.test(msg) && /function|schema cache/i.test(msg))
-    return 'The database needs the latest update (0008). Ask the owner to run it in Supabase.';
-  if (msg.includes('NOT_ALLOWED')) return 'Your account is not allowed to do this.';
-  if (msg.includes('NOT_FOUND')) return 'This order no longer exists.';
-  if (msg.includes('Invalid login credentials')) return 'Wrong login details.';
-  if (/network|fetch|Failed to fetch|timed? ?out/i.test(msg)) return 'No internet. Try again when you are connected.';
+    return t('The database needs the latest update (0008). Ask the owner to run it in Supabase.');
+  if (msg.includes('NOT_ALLOWED')) return t('Your account is not allowed to do this.');
+  if (msg.includes('NOT_FOUND')) return t('This order no longer exists.');
+  if (msg.includes('Invalid login credentials')) return t('Wrong login details.');
+  if (/network|fetch|Failed to fetch|timed? ?out/i.test(msg)) return t('No internet. Try again when you are connected.');
   return msg;
 }

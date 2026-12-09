@@ -12,6 +12,7 @@ import { shareOrderPdf } from '@/lib/pdf';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Factory, FactorySend } from '@/lib/types';
+import { t, tn } from '@/lib/i18n';
 
 export default function FactoryPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +34,7 @@ export default function FactoryPage() {
       const f = all.find((x) => x.id === id) ?? null;
       setFactory(f);
       setSends(s);
-      setErr(f ? null : 'This factory no longer exists.');
+      setErr(f ? null : t('This factory no longer exists.'));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -49,12 +50,12 @@ export default function FactoryPage() {
     setBusy(s.id);
     try {
       const [o, p, pays] = await Promise.all([fetchOrder(s.order_id), fetchPrivate(s.order_id), fetchPayments(s.order_id)]);
-      if (!o) return say('Order deleted', 'This order no longer exists.');
+      if (!o) return say(t('Order deleted'), t('This order no longer exists.'));
       const still = s.item_ids.filter((iid) => (o.items ?? []).some((i) => i.id === iid));
-      if (!still.length) return say('Products removed', 'These products were removed from the order.');
+      if (!still.length) return say(t('Products removed'), t('These products were removed from the order.'));
       await shareOrderPdf(o, p, pays, { factory: { name: factory.name, nameAr: factory.name_ar, itemIds: still } });
     } catch (e) {
-      say('Could not make the PDF', friendlyError(e));
+      say(t('Could not make the PDF'), friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -68,7 +69,7 @@ export default function FactoryPage() {
       setEditing(false);
       await load();
     } catch (e) {
-      say('Could not save', friendlyError(e));
+      say(t('Could not save'), friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -76,12 +77,12 @@ export default function FactoryPage() {
 
   async function remove() {
     if (!factory) return;
-    if (!(await ask(`Remove ${factory.name}?`, 'It disappears from the list. Its PDF history is kept.', 'Remove', true))) return;
+    if (!(await ask(t('Remove {0}?', [factory.name]), t('It disappears from the list. Its PDF history is kept.'), t('Remove'), true))) return;
     try {
       await updateFactory(factory.id, { active: false });
       router.back();
     } catch (e) {
-      say('Could not remove', friendlyError(e));
+      say(t('Could not remove'), friendlyError(e));
     }
   }
 
@@ -108,14 +109,14 @@ export default function FactoryPage() {
       {factory.name_ar ? <Text style={st.ar}>{factory.name_ar}</Text> : null}
       {factory.phone ? <Text style={st.phone}>📞 {factory.phone}</Text> : null}
 
-      <Section title={`PDF history (${sends.length})`}>
-        {!sends.length ? <Empty title="Nothing sent yet" text="Open an order → 🏭 PDF factory → choose this factory." /> : null}
+      <Section title={t('PDF history ({0})', [sends.length])}>
+        {!sends.length ? <Empty title={t('Nothing sent yet')} text={t('Open an order → 🏭 PDF factory → choose this factory.')} /> : null}
         {sends.map((s) => {
           const names = (s.order?.items ?? []).filter((i) => s.item_ids.includes(i.id)).map((i) => i.name.split('\n')[0]);
           return (
             <Card key={s.id}>
               <View style={st.top}>
-                <Text style={st.no}>{s.order?.order_no ?? 'Deleted order'}</Text>
+                <Text style={st.no}>{s.order?.order_no ?? t('Deleted order')}</Text>
                 {s.order ? <BranchTag id={s.order.branch_id} name={s.order.branch?.name} /> : null}
               </View>
               {s.order ? <Text style={st.client}>{s.order.client_name}</Text> : null}
@@ -127,17 +128,17 @@ export default function FactoryPage() {
                     </Text>
                   ))
                 ) : (
-                  <Text style={st.meta}>{s.item_ids.length} product(s), since removed from the order</Text>
+                  <Text style={st.meta}>{tn(s.item_ids.length, '1 product, since removed from the order', '{0} products, since removed from the order')}</Text>
                 )}
               </View>
               <Text style={st.meta}>
                 {when(s.created_at)}
-                {s.who?.full_name ? ` · by ${s.who.full_name}` : ''}
+                {s.who?.full_name ? t(' · by {0}', [s.who.full_name]) : ''}
               </Text>
               {s.order ? (
                 <View style={st.btns}>
-                  <Btn title="📄 Re-print" kind="soft" style={{ flex: 1 }} busy={busy === s.id} onPress={() => reprint(s)} />
-                  <Btn title="Open order" kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/${s.order_id}`)} />
+                  <Btn title={t('📄 Re-print')} kind="soft" style={{ flex: 1 }} busy={busy === s.id} onPress={() => reprint(s)} />
+                  <Btn title={t('Open order')} kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/${s.order_id}`)} />
                 </View>
               ) : null}
             </Card>
@@ -146,21 +147,21 @@ export default function FactoryPage() {
       </Section>
 
       {isOwner ? (
-        <Section title="Factory details">
+        <Section title={t('Factory details')}>
           {editing ? (
             <Card>
-              <Field label="Name (English)" value={name} onChangeText={setName} />
-              <Field label="Name (Arabic)" value={nameAr} onChangeText={setNameAr} style={{ textAlign: 'right' }} />
-              <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+              <Field label={t('Name (English)')} value={name} onChangeText={setName} />
+              <Field label={t('Name (Arabic)')} value={nameAr} onChangeText={setNameAr} style={{ textAlign: 'right' }} />
+              <Field label={t('Phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
               <View style={st.btns}>
-                <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={() => setEditing(false)} />
-                <Btn title="Save" style={{ flex: 1 }} busy={busy === 'edit'} onPress={saveEdit} />
+                <Btn title={t('Cancel')} kind="ghost" style={{ flex: 1 }} onPress={() => setEditing(false)} />
+                <Btn title={t('Save')} style={{ flex: 1 }} busy={busy === 'edit'} onPress={saveEdit} />
               </View>
             </Card>
           ) : (
             <View style={st.btns}>
               <Btn
-                title="Edit name / phone"
+                title={t('Edit name / phone')}
                 kind="ghost"
                 style={{ flex: 1 }}
                 onPress={() => {
@@ -170,7 +171,7 @@ export default function FactoryPage() {
                   setEditing(true);
                 }}
               />
-              <Btn title="Remove" kind="ghost" style={{ flex: 0.7 }} onPress={remove} />
+              <Btn title={t('Remove')} kind="ghost" style={{ flex: 0.7 }} onPress={remove} />
             </View>
           )}
         </Section>

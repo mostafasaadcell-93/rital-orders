@@ -11,6 +11,8 @@ import { C, R } from '@/lib/theme';
 import type { Order, OrderStatus } from '@/lib/types';
 import { titleFromItems } from '@/lib/drafts';
 import { receivedCount } from '@/lib/worker-actions';
+import { t, tn } from '@/lib/i18n';
+import { LangToggle } from '@/components/Lang';
 
 type Filter = 'all' | OrderStatus | 'owed';
 
@@ -70,15 +72,16 @@ export default function Orders() {
     <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
-          title: branch?.name ?? 'Orders',
+          title: branch?.name ? t(branch.name) : t('Orders'),
           headerLeft: () =>
             isEmployee ? null : (
               <Pressable onPress={() => router.replace('/branches')} hitSlop={10}>
-                <Text style={st.headBtn}>⇄ Branch</Text>
+                <Text style={st.headBtn}>{t('⇄ Branch')}</Text>
               </Pressable>
             ),
           headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 6 }}>
+              <LangToggle />
               <Pressable onPress={() => router.push('/factories')} hitSlop={10}>
                 <Text style={st.headBtn}>🏭</Text>
               </Pressable>
@@ -92,7 +95,7 @@ export default function Orders() {
               </Pressable>
               {isEmployee ? (
                 <Pressable onPress={signOut} hitSlop={10}>
-                  <Text style={st.headBtn}>Log out</Text>
+                  <Text style={st.headBtn}>{t('Log out')}</Text>
                 </Pressable>
               ) : (
                 <Pressable onPress={() => router.push('/workers')} hitSlop={10}>
@@ -111,31 +114,31 @@ export default function Orders() {
         refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
         ListHeaderComponent={
           <View>
-            {live.error && !live.data ? <Banner tone="warn" text="No internet: showing what is saved on this phone." /> : null}
+            {live.error && !live.data ? <Banner tone="warn" text={t('No internet: showing what is saved on this phone.')} /> : null}
             {waiting.map((j) => (
               <Card key={j.draft.id} style={st.waiting} onPress={() => router.push(`/order/edit/${j.draft.id}`)}>
-                <Text style={st.waitTitle}>⏳ Waiting for internet</Text>
-                <Text style={st.client}>{j.draft.client_name || 'No name'}</Text>
+                <Text style={st.waitTitle}>{t('⏳ Waiting for internet')}</Text>
+                <Text style={st.client}>{j.draft.client_name || t('No name')}</Text>
                 <Text style={st.title}>{titleFromItems(j.draft.items)}</Text>
-                <Text style={st.meta}>Saved on this phone {when(j.savedAt)} · uploads by itself</Text>
+                <Text style={st.meta}>{t('Saved on this phone {0} · uploads by itself', [when(j.savedAt)])}</Text>
               </Card>
             ))}
-            <TextInput value={q} onChangeText={setQ} placeholder="Search client, order no, worker..." placeholderTextColor="#A9A1A0" style={st.search} />
+            <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <Chips<Filter>
               value={filter}
               onChange={setFilter}
               options={[
-                { value: 'all', label: `All ${counts.all}` },
-                { value: 'pending', label: `Pending ${counts.pending}` },
-                { value: 'in_stock', label: `In Stock ${counts.in_stock}` },
-                { value: 'delivered', label: `Delivered ${counts.delivered}` },
-                { value: 'owed', label: `💰 Owed ${counts.owed}` },
+                { value: 'all', label: t('All {0}', [counts.all]) },
+                { value: 'pending', label: t('Pending {0}', [counts.pending]) },
+                { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
+                { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },
+                { value: 'owed', label: t('💰 Owed {0}', [counts.owed]) },
               ]}
             />
             {filter === 'owed' && counts.owed ? (
               <View style={st.owedBox}>
                 <Text style={st.owedText}>
-                  {counts.owed} order{counts.owed === 1 ? '' : 's'} still owe <Text style={{ fontWeight: '900' }}>{money(counts.owedSum)}</Text>
+                  {tn(counts.owed, '1 order still owes', '{0} orders still owe') + ' '}<Text style={{ fontWeight: '900' }}>{money(counts.owedSum)}</Text>
                 </Text>
               </View>
             ) : null}
@@ -144,7 +147,7 @@ export default function Orders() {
         }
         ListEmptyComponent={
           live.data ? (
-            <Empty title={orders.length ? 'Nothing matches' : 'No orders yet'} text={orders.length ? undefined : 'Tap "New order" to create the first one.'} />
+            <Empty title={orders.length ? t('Nothing matches') : t('No orders yet')} text={orders.length ? undefined : t('Tap "New order" to create the first one.')} />
           ) : (
             <Loading />
           )
@@ -154,7 +157,7 @@ export default function Orders() {
         )}
       />
       <View style={st.fabWrap}>
-        <Btn title="＋ New order" big onPress={() => router.push('/order/new')} />
+        <Btn title={t('＋ New order')} big onPress={() => router.push('/order/new')} />
       </View>
     </View>
   );
@@ -178,29 +181,29 @@ function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?:
           </Text>
           <View style={[st.top, { marginTop: 6 }]}>
             {o.status === 'delivered' ? (
-              <Tag text={`✓ ${o.taker?.full_name ?? 'Delivered'}`} color="#1E7A43" bg="#E2F4E9" />
+              <Tag text={`✓ ${o.taker?.full_name ?? t('Delivered')}`} color="#1E7A43" bg="#E2F4E9" />
             ) : rc.total ? (
-              <Tag text={`📦 ${rc.got}/${rc.total} received`} color={rc.got === rc.total ? '#1E7A43' : C.ink} bg={rc.got === rc.total ? '#E2F4E9' : C.sandSoft} />
+              <Tag text={t('📦 {0}/{1} received', [rc.got, rc.total])} color={rc.got === rc.total ? '#1E7A43' : C.ink} bg={rc.got === rc.total ? '#E2F4E9' : C.sandSoft} />
             ) : (
-              <Tag text="Waiting" />
+              <Tag text={t('Waiting')} />
             )}
             <Text style={st.meta}>{when(o.updated_at)}</Text>
           </View>
           {rc.issues && o.status !== 'delivered' ? (
             <View style={{ marginTop: 6 }}>
-              <Tag text={`⚠️ ${rc.issues} problem${rc.issues === 1 ? '' : 's'} reported`} color={C.white} bg={C.danger} />
+              <Tag text={tn(rc.issues, '⚠️ 1 problem reported', '⚠️ {0} problems reported')} color={C.white} bg={C.danger} />
             </View>
           ) : null}
           {cash && cash.total > 0 ? (
             <View style={{ marginTop: 6 }}>
               {cash.balance > 0.001 ? (
                 <Tag
-                  text={`💰 Owes ${money(cash.balance)}`}
+                  text={t('💰 Owes {0}', [money(cash.balance)])}
                   color={o.status === 'delivered' ? C.white : '#8A5A00'}
                   bg={o.status === 'delivered' ? C.danger : '#FDF1D8'}
                 />
               ) : (
-                <Tag text="✓ Paid" color="#1E7A43" bg="#E2F4E9" />
+                <Tag text={t('✓ Paid')} color="#1E7A43" bg="#E2F4E9" />
               )}
             </View>
           ) : null}

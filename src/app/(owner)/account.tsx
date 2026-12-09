@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import { say } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 export default function Account() {
   const { session, profile, signOut } = useAuth();
@@ -13,18 +14,18 @@ export default function Account() {
   const [busy, setBusy] = useState(false);
 
   async function change() {
-    if (pw.length < 8) return say('Password', 'Use at least 8 characters.');
-    if (pw !== pw2) return say('Password', 'The two passwords are not the same.');
+    if (pw.length < 8) return say(t('Password'), t('Use at least 8 characters.'));
+    if (pw !== pw2) return say(t('Password'), t('The two passwords are not the same.'));
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
     if (error) {
-      const m = /different from the old/i.test(error.message) ? 'That is already your password.' : friendlyError(error);
-      return say('Could not change it', m);
+      const m = /different from the old/i.test(error.message) ? t('That is already your password.') : friendlyError(error);
+      return say(t('Could not change it'), m);
     }
     setPw('');
     setPw2('');
-    say('Done ✅', 'Your password was changed. Use the new one next time you log in.');
+    say(t('Done ✅'), t('Your password was changed. Use the new one next time you log in.'));
   }
 
   return (
@@ -33,17 +34,17 @@ export default function Account() {
         <Card>
           <Text style={st.name}>{profile?.full_name}</Text>
           <Text style={st.email}>{session?.user.email}</Text>
-          <Text style={st.role}>👑 Owner</Text>
+          <Text style={st.role}>{t('👑 Owner')}</Text>
         </Card>
 
-        <Section title="Change password">
-          <Field label="New password" value={pw} onChangeText={setPw} secureTextEntry placeholder="At least 8 characters" textContentType="newPassword" />
-          <Field label="Repeat new password" value={pw2} onChangeText={setPw2} secureTextEntry placeholder="Same again" textContentType="newPassword" />
-          <Btn title="Change password" busy={busy} onPress={change} disabled={!pw || !pw2} />
-          <Text style={st.hint}>Needs internet. Your other phones stay logged in.</Text>
+        <Section title={t('Change password')}>
+          <Field label={t('New password')} value={pw} onChangeText={setPw} secureTextEntry placeholder={t('At least 8 characters')} textContentType="newPassword" />
+          <Field label={t('Repeat new password')} value={pw2} onChangeText={setPw2} secureTextEntry placeholder={t('Same again')} textContentType="newPassword" />
+          <Btn title={t('Change password')} busy={busy} onPress={change} disabled={!pw || !pw2} />
+          <Text style={st.hint}>{t('Needs internet. Your other phones stay logged in.')}</Text>
         </Section>
 
-        <Btn title="Log out" kind="ghost" onPress={signOut} />
+        <Btn title={t('Log out')} kind="ghost" onPress={signOut} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

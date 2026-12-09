@@ -28,6 +28,13 @@ Every product has a **source factory** (required when creating the order). The w
 
 The owner can override any of this (urgent changes): set any status (In Stock / Delivered also switch every product ON), edit or delete it.
 
+## Languages
+
+* **Arabic by default** (right-to-left), **EN | ع** button on the welcome page, login, branch picker, orders list and the worker's list.
+* All app texts live in `src/lib/i18n-ar.ts` (English → Arabic). To change a word, edit the Arabic there.
+* Client and factory PDFs stay in English (factory names also show in Arabic).
+* Android: the layout direction fully settles the next time the app is opened (Expo Go resets it; the APK keeps it).
+
 ## In-app notifications (no push needed)
 
 * A live banner slides down when something happens: the owner hears every product the worker switches ON (with "2/4 received"),

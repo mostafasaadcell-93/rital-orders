@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { C } from '@/lib/theme';
+import { t } from '@/lib/i18n';
 
 export default function OwnerLayout() {
   return (
@@ -13,17 +14,17 @@ export default function OwnerLayout() {
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: C.bg },
       }}>
-      <Stack.Screen name="branches" options={{ title: 'Choose branch' }} />
+      <Stack.Screen name="branches" options={{ title: t('Choose branch') }} />
       <Stack.Screen name="orders" />
-      <Stack.Screen name="order/new" options={{ title: 'New order', presentation: 'modal' }} />
-      <Stack.Screen name="order/[id]" options={{ title: 'Order' }} />
-      <Stack.Screen name="order/edit/[id]" options={{ title: 'Edit order', presentation: 'modal' }} />
-      <Stack.Screen name="workers" options={{ title: 'Team' }} />
-      <Stack.Screen name="activity" options={{ title: 'Activity' }} />
-      <Stack.Screen name="factories" options={{ title: 'Factories' }} />
-      <Stack.Screen name="factory/[id]" options={{ title: 'Factory' }} />
-      <Stack.Screen name="account" options={{ title: 'My account' }} />
-      <Stack.Screen name="order/pay/[id]" options={{ title: 'Record payment', presentation: 'modal' }} />
+      <Stack.Screen name="order/new" options={{ title: t('New order'), presentation: 'modal' }} />
+      <Stack.Screen name="order/[id]" options={{ title: t('Order') }} />
+      <Stack.Screen name="order/edit/[id]" options={{ title: t('Edit order'), presentation: 'modal' }} />
+      <Stack.Screen name="workers" options={{ title: t('Team') }} />
+      <Stack.Screen name="activity" options={{ title: t('Activity') }} />
+      <Stack.Screen name="factories" options={{ title: t('Factories') }} />
+      <Stack.Screen name="factory/[id]" options={{ title: t('Factory') }} />
+      <Stack.Screen name="account" options={{ title: t('My account') }} />
+      <Stack.Screen name="order/pay/[id]" options={{ title: t('Record payment'), presentation: 'modal' }} />
     </Stack>
   );
 }

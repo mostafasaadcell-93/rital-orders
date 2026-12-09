@@ -7,6 +7,7 @@ import { money } from '@/lib/format';
 import { C } from '@/lib/theme';
 import { factoryLabel, type OrderItem } from '@/lib/types';
 import { Card, Logo, Photo, usePhotoUrls } from './ui';
+import { iso, t, tn } from '@/lib/i18n';
 
 const BRANCH_COLORS: Record<string, { fg: string; bg: string }> = {
   'rital-aramoun': { fg: C.wine, bg: C.wineSoft },
@@ -18,7 +19,7 @@ export function BranchTag({ id, name }: { id: string; name?: string | null }) {
   const c = BRANCH_COLORS[id] ?? { fg: C.grey, bg: C.stone };
   return (
     <View style={[st.tag, { backgroundColor: c.bg }]}>
-      <Text style={[st.tagText, { color: c.fg }]}>📍 {name ?? id}</Text>
+      <Text style={[st.tagText, { color: c.fg }]}>📍 {name ? t(name) : id}</Text>
     </View>
   );
 }
@@ -31,9 +32,9 @@ export function ReceivedProgress({ got, total, issues = 0, compact }: { got: num
     <View style={{ marginTop: compact ? 8 : 0 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={[st.progText, compact && { fontSize: 13 }, all && { color: '#1E7A43' }]}>
-          {all ? '✅' : '📦'} {compact ? `${got}/${total} received` : `${got} of ${total} product${total === 1 ? '' : 's'} received`}
+          {all ? '✅' : '📦'} {compact ? t('{0}/{1} received', [got, total]) : total === 1 ? t('{0} of 1 product received', [got]) : t('{0} of {1} products received', [got, total])}
         </Text>
-        {issues ? <Text style={[st.progIssue, compact && { fontSize: 12 }]}>⚠️ {issues} problem{issues === 1 ? '' : 's'}</Text> : null}
+        {issues ? <Text style={[st.progIssue, compact && { fontSize: 12 }]}>{tn(issues, '⚠️ 1 problem', '⚠️ {0} problems')}</Text> : null}
       </View>
       <View style={[st.bar, compact && { height: 6 }]}>
         <View style={[st.barFill, { width: `${Math.round((got / total) * 100)}%` }, all && { backgroundColor: '#2E9E5B' }]} />
@@ -69,16 +70,16 @@ export function ItemsView({
                 <Text style={st.name}>
                   {it.name} <Text style={st.qty}>× {it.qty}</Text>
                 </Text>
-                {it.factory ? <Detail k="🏭 Factory" v={factoryLabel(it.factory)} /> : null}
-                {it.code ? <Detail k="Code" v={it.code} /> : null}
-                {it.color ? <Detail k="Color" v={it.color} /> : null}
-                {it.dimensions ? <Detail k="Size" v={it.dimensions} /> : null}
-                {it.custom_notes ? <Detail k="Special" v={it.custom_notes} strong /> : null}
+                {it.factory ? <Detail k={t('🏭 Factory')} v={factoryLabel(it.factory)} /> : null}
+                {it.code ? <Detail k={t('Code')} v={it.code} /> : null}
+                {it.color ? <Detail k={t('Color')} v={it.color} /> : null}
+                {it.dimensions ? <Detail k={t('Size')} v={it.dimensions} /> : null}
+                {it.custom_notes ? <Detail k={t('Special')} v={it.custom_notes} strong /> : null}
               </View>
               {prices ? (
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={st.price}>{money((unit ?? 0) * it.qty, currency)}</Text>
-                  <Text style={st.unit}>{money(unit ?? 0, currency)} each</Text>
+                  <Text style={st.unit}>{t('{0} each', [money(unit ?? 0, currency)])}</Text>
                 </View>
               ) : null}
             </View>
@@ -98,7 +99,7 @@ export function ItemsView({
           {zoom ? (
             <Image source={{ uri: urls[zoom], cacheKey: zoom }} style={{ width: '100%', height: '80%' }} contentFit="contain" />
           ) : null}
-          <Text style={st.zoomHint}>Tap to close</Text>
+          <Text style={st.zoomHint}>{t('Tap to close')}</Text>
         </Pressable>
       </Modal>
     </>
@@ -109,7 +110,7 @@ function Detail({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
     <Text style={[st.detail, strong && st.detailStrong]}>
       <Text style={st.k}>{k}: </Text>
-      {v}
+      {iso(v)}
     </Text>
   );
 }

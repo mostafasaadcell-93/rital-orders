@@ -210,8 +210,8 @@ export function orderSheetHtml(
 </style></head><body><div class="sheet">
   ${theme.head({
     no: order.order_no ?? 'Not synced yet',
-    date: shortDate(new Date(order.created_at)),
-    delivery: order.delivery_date ? dayOnly(order.delivery_date) : '',
+    date: shortDate(new Date(order.created_at), 'en'),
+    delivery: order.delivery_date ? dayOnly(order.delivery_date, 'en') : '',
     branch: order.branch?.name ?? '',
     title: fac ? 'Factory order' : 'Order',
   })}

@@ -17,6 +17,7 @@ import { ask, say } from '@/lib/dialog';
 import { titleFromItems } from '@/lib/drafts';
 import { eventText } from '@/lib/event-text';
 import { receivedCount } from '@/lib/worker-actions';
+import { t, tn } from '@/lib/i18n';
 
 const confirm = ask;
 
@@ -58,7 +59,7 @@ export default function OwnerOrder() {
       await fn();
       await live.reload();
     } catch (e) {
-      say('Could not do that', friendlyError(e));
+      say(t('Could not do that'), friendlyError(e));
     } finally {
       setBusy(null);
     }
@@ -68,20 +69,20 @@ export default function OwnerOrder() {
     const d = waitingJob.draft;
     return (
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <Banner tone="warn" text="⏳ Saved on this phone. It uploads by itself as soon as there is internet, then workers can see it." />
+        <Banner tone="warn" text={t('⏳ Saved on this phone. It uploads by itself as soon as there is internet, then workers can see it.')} />
         <Card>
           <Text style={st.client}>{d.client_name}</Text>
           <Text style={st.title}>{titleFromItems(d.items)}</Text>
-          <Text style={st.muted}>{d.items.length} item(s)</Text>
+          <Text style={st.muted}>{tn(d.items.length, '1 item', '{0} items')}</Text>
         </Card>
-        {waitingJob.lastError ? <Text style={[st.muted, { marginBottom: 12 }]}>Last try: {waitingJob.lastError}</Text> : null}
+        {waitingJob.lastError ? <Text style={[st.muted, { marginBottom: 12 }]}>{t('Last try: {0}', [waitingJob.lastError])}</Text> : null}
         <View style={{ gap: 10 }}>
-          <Btn title="Edit" kind="ghost" onPress={() => router.push(`/order/edit/${id}`)} />
+          <Btn title={t('Edit')} kind="ghost" onPress={() => router.push(`/order/edit/${id}`)} />
           <Btn
-            title="Discard this order"
+            title={t('Discard this order')}
             kind="danger"
             onPress={async () => {
-              if (await confirm('Discard order?', 'It was never uploaded. This cannot be undone.', 'Discard', true)) {
+              if (await confirm(t('Discard order?'), t('It was never uploaded. This cannot be undone.'), t('Discard'), true)) {
                 discardFromOutbox(id);
                 router.back();
               }
@@ -93,10 +94,10 @@ export default function OwnerOrder() {
   }
 
   if (!live.data) return live.error ? <Banner tone="error" text={friendlyError(live.error)} /> : <Loading />;
-  if (!order) return <Empty title="Order not found" text="It may have been deleted." />;
+  if (!order) return <Empty title={t('Order not found')} text={t('It may have been deleted.')} />;
 
   const cur = priv?.currency ?? 'USD';
-  const t = totals(order.items ?? [], priv?.item_prices ?? {}, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
+  const tot = totals(order.items ?? [], priv?.item_prices ?? {}, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
   const m = computeMoney(order, priv, payments);
   const fullyPaid = m.total > 0 && m.balance <= 0;
 
@@ -105,31 +106,31 @@ export default function OwnerOrder() {
       contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}>
-      <Stack.Screen options={{ title: order.order_no ?? 'Order' }} />
+      <Stack.Screen options={{ title: order.order_no ?? t('Order') }} />
 
       <LiveStatus order={order} />
 
       <View style={[st.actions, { marginBottom: 10 }]}>
-        <Btn title="📄 PDF client" style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
-        <Btn title="🏭 PDF factory" kind="soft" style={{ flex: 1 }} onPress={() => setFactoryOpen(true)} />
+        <Btn title={t('📄 PDF client')} style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
+        <Btn title={t('🏭 PDF factory')} kind="soft" style={{ flex: 1 }} onPress={() => setFactoryOpen(true)} />
       </View>
       <View style={st.actions}>
-        <Btn title="✏️ Edit order" kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
+        <Btn title={t('✏️ Edit order')} kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
       </View>
       {factoryOpen ? (
         <FactoryPdfModal visible order={order} priv={priv} payments={payments} onClose={() => setFactoryOpen(false)} onSent={() => void live.reload()} />
       ) : null}
 
-      <Section title="Client">
+      <Section title={t('Client')}>
         <Card>
           <Text style={st.client}>{order.client_name}</Text>
           {priv?.client_phone ? <Text style={st.line}>📞 {priv.client_phone}</Text> : null}
           {priv?.client_address ? <Text style={st.line}>📍 {priv.client_address}</Text> : null}
           {priv?.client_phone ? (
             <View style={[st.actions, { marginTop: 10, marginBottom: 0 }]}>
-              <Btn title="Call" kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${priv.client_phone}`)} />
+              <Btn title={t('Call')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${priv.client_phone}`)} />
               <Btn
-                title="WhatsApp"
+                title={t('WhatsApp')}
                 kind="soft"
                 style={{ flex: 1 }}
                 onPress={() => Linking.openURL(`https://wa.me/${priv.client_phone!.replace(/[^\d]/g, '')}`)}
@@ -139,73 +140,73 @@ export default function OwnerOrder() {
         </Card>
       </Section>
 
-      <Section title="Order">
+      <Section title={t('Order')}>
         <Card>
           <BranchTag id={order.branch_id} name={order.branch?.name} />
           <Text style={[st.title, { marginTop: 8 }]}>{order.title}</Text>
-          {order.delivery_date ? <Text style={st.line}>🚚 Delivery: {dayOnly(order.delivery_date)}</Text> : null}
+          {order.delivery_date ? <Text style={st.line}>{t('🚚 Delivery: {0}', [dayOnly(order.delivery_date)])}</Text> : null}
           {order.notes ? <Text style={st.line}>📝 {order.notes}</Text> : null}
           {priv?.owner_notes ? <Text style={[st.line, { color: C.wine }]}>🔒 {priv.owner_notes}</Text> : null}
         </Card>
       </Section>
 
-      <Section title={`Items (${order.items?.length ?? 0})`}>
+      <Section title={t('Items ({0})', [order.items?.length ?? 0])}>
         <TrackedItems items={order.items ?? []} status={order.status} mode="manager" prices={priv?.item_prices ?? {}} currency={cur} onChanged={reload} />
       </Section>
 
-      <Section title="🔒 Payment">
+      <Section title={t('🔒 Payment')}>
         <Card>
-          <Row k="Subtotal" v={money(t.subtotal, cur)} />
-          {priv?.discount ? <Row k="Discount" v={'-' + money(priv.discount, cur)} /> : null}
-          {priv?.delivery_fee ? <Row k="Delivery" v={money(priv.delivery_fee, cur)} /> : null}
-          <Row k="Total" v={money(t.total, cur)} strong />
-          <Row k={`Deposit${priv?.payment_method ? ` (${priv.payment_method})` : ''}`} v={money(priv?.deposit ?? 0, cur)} />
+          <Row k={t('Subtotal')} v={money(tot.subtotal, cur)} />
+          {priv?.discount ? <Row k={t('Discount')} v={'-' + money(priv.discount, cur)} /> : null}
+          {priv?.delivery_fee ? <Row k={t('Delivery')} v={money(priv.delivery_fee, cur)} /> : null}
+          <Row k={t('Total')} v={money(tot.total, cur)} strong />
+          <Row k={t('Deposit{0}', [priv?.payment_method ? ` (${t(priv.payment_method)})` : ''])} v={money(priv?.deposit ?? 0, cur)} />
           {payments.map((p) => (
             <Row
               key={p.id}
-              k={`${p.method ?? 'Payment'} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}`}
+              k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}`}
               v={money(p.amount, cur)}
               onLongPress={async () => {
-                if (await confirm('Remove this payment?', `${money(p.amount, cur)} from ${when(p.paid_at)} will be deleted.`, 'Remove', true))
+                if (await confirm(t('Remove this payment?'), t('{0} from {1} will be deleted.', [money(p.amount, cur), when(p.paid_at)]), t('Remove'), true))
                   run(`pay-${p.id}`, () => deletePayment(p.id));
               }}
             />
           ))}
           {fullyPaid ? (
             <View style={st.paid}>
-              <Text style={st.paidText}>✓ Fully paid{m.balance < 0 ? ` (overpaid ${money(-m.balance, cur)})` : ''}</Text>
+              <Text style={st.paidText}>{t('✓ Fully paid{0}', [m.balance < 0 ? t(' (overpaid {0})', [money(-m.balance, cur)]) : ''])}</Text>
             </View>
           ) : (
-            <Row k="Balance due" v={money(m.balance, cur)} strong wine />
+            <Row k={t('Balance due')} v={money(m.balance, cur)} strong wine />
           )}
           {!fullyPaid ? (
             <View style={[st.actions, { marginTop: 12, marginBottom: 0 }]}>
-              <Btn title="＋ Record payment" kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
-              <Btn title="Paid in full" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />
+              <Btn title={t('＋ Record payment')} kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
+              <Btn title={t('Paid in full')} style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />
             </View>
           ) : null}
-          {payments.length ? <Text style={[st.muted, { marginTop: 8 }]}>Long-press a payment to remove it.</Text> : null}
+          {payments.length ? <Text style={[st.muted, { marginTop: 8 }]}>{t('Long-press a payment to remove it.')}</Text> : null}
         </Card>
       </Section>
 
-      <Section title="History">
+      <Section title={t('History')}>
         <Timeline events={events} />
       </Section>
 
-      <Section title="⚠️ Urgent changes">
+      <Section title={t('⚠️ Urgent changes')}>
         <Card style={{ borderColor: '#F1D9A6', backgroundColor: '#FFFBF2' }}>
-          <Text style={[st.muted, { marginBottom: 10 }]}>Fix a mistake: move the status yourself. Setting In Stock or Delivered also switches every product ON.</Text>
+          <Text style={[st.muted, { marginBottom: 10 }]}>{t('Fix a mistake: move the status yourself. Setting In Stock or Delivered also switches every product ON.')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(Object.keys(STATUS) as OrderStatus[])
               .filter((s) => s !== order.status)
               .map((s) => (
                 <Btn
                   key={s}
-                  title={`Set ${STATUS[s].label}`}
+                  title={t('Set {0}', [t(STATUS[s].label)])}
                   kind="ghost"
                   busy={busy === s}
                   onPress={async () => {
-                    if (await confirm(`Set to ${STATUS[s].label}?`, 'The worker will see the change right away.', 'Change'))
+                    if (await confirm(t('Set to {0}?', [t(STATUS[s].label)]), t('The worker will see the change right away.'), t('Change')))
                       run(s, () => ownerSetStatus(order.id, s));
                   }}
                 />
@@ -213,12 +214,12 @@ export default function OwnerOrder() {
           </View>
 {isOwner ? (
           <Btn
-            title="Delete order"
+            title={t('Delete order')}
             kind="danger"
             style={{ marginTop: 14 }}
             busy={busy === 'delete'}
             onPress={async () => {
-              if (await confirm('Delete this order?', 'The order, its photos and its history are removed for everyone. This cannot be undone.', 'Delete', true))
+              if (await confirm(t('Delete this order?'), t('The order, its photos and its history are removed for everyone. This cannot be undone.'), t('Delete'), true))
                 run('delete', async () => {
                   await deleteOrder(order);
                   router.back();
@@ -235,13 +236,13 @@ export default function OwnerOrder() {
 function LiveStatus({ order }: { order: Order }) {
   const rc = receivedCount(order);
   const steps: { key: string; label: string; at: string | null; done: boolean }[] = [
-    { key: 'in_stock', label: rc.total ? 'All products received from the factories' : 'Received in stock', at: order.received_at, done: order.status !== 'pending' },
-    { key: 'delivered', label: order.status === 'delivered' && order.taker ? `Delivered by ${order.taker.full_name}` : 'Delivered', at: order.delivered_at, done: order.status === 'delivered' },
+    { key: 'in_stock', label: rc.total ? t('All products received from the factories') : t('Received in stock'), at: order.received_at, done: order.status !== 'pending' },
+    { key: 'delivered', label: order.status === 'delivered' && order.taker ? t('Delivered by {0}', [order.taker.full_name]) : t('Delivered'), at: order.delivered_at, done: order.status === 'delivered' },
   ];
   return (
     <Card style={st.live}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Text style={st.liveTitle}>● LIVE STATUS</Text>
+        <Text style={st.liveTitle}>{t('● LIVE STATUS')}</Text>
         <StatusPill status={order.status} />
       </View>
       {order.status !== 'delivered' && rc.total ? (
@@ -263,7 +264,7 @@ function LiveStatus({ order }: { order: Order }) {
 }
 
 function Timeline({ events }: { events: OrderEvent[] }) {
-  if (!events.length) return <Text style={st.muted}>No history yet.</Text>;
+  if (!events.length) return <Text style={st.muted}>{t('No history yet.')}</Text>;
   return (
     <Card>
       {[...events].reverse().map((e) => (

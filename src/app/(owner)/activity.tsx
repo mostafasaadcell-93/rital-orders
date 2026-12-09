@@ -10,6 +10,7 @@ import { markActivitySeen } from '@/lib/unread';
 import { C } from '@/lib/theme';
 import type { ActivityItem } from '@/lib/types';
 import { eventText } from '@/lib/event-text';
+import { t } from '@/lib/i18n';
 
 type Filter = 'workers' | 'all';
 
@@ -41,35 +42,35 @@ export default function Activity() {
       refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
       ListHeaderComponent={
         <View style={{ marginBottom: 14 }}>
-          {live.error && !live.data ? <Banner tone="warn" text="No internet. Pull down to try again." /> : null}
+          {live.error && !live.data ? <Banner tone="warn" text={t('No internet. Pull down to try again.')} /> : null}
           <Chips<Filter>
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'workers', label: 'Workers’ updates' },
-              { value: 'all', label: 'Everything' },
+              { value: 'workers', label: t('Workers’ updates') },
+              { value: 'all', label: t('Everything') },
             ]}
           />
         </View>
       }
-      ListEmptyComponent={live.data ? <Empty title="Nothing yet" text="Workers’ updates (every product received, problems, deliveries) show up here." /> : <Loading />}
+      ListEmptyComponent={live.data ? <Empty title={t('Nothing yet')} text={t('Workers’ updates (every product received, problems, deliveries) show up here.')} /> : <Loading />}
       renderItem={({ item }) => <Row e={item} onPress={() => item.order && router.push(`/order/${item.order.id}`)} />}
     />
   );
 }
 
 function Row({ e, onPress }: { e: ActivityItem; onPress: () => void }) {
-  const t = eventText(e);
+  const ev = eventText(e);
   return (
     <Card onPress={e.order ? onPress : undefined} style={{ paddingVertical: 12 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-        <Text style={st.icon}>{t.icon}</Text>
+        <Text style={st.icon}>{ev.icon}</Text>
         <View style={{ flex: 1 }}>
           <Text style={st.line}>
-            <Text style={st.no}>{e.order?.order_no ?? 'Deleted order'}</Text> · {t.label}
-            {e.who?.full_name ? <Text style={{ color: C.wine }}> by {e.who.full_name}</Text> : null}
+            <Text style={st.no}>{e.order?.order_no ?? t('Deleted order')}</Text> · {ev.label}
+            {e.who?.full_name ? <Text style={{ color: C.wine }}>{' ' + t('by {0}', [e.who.full_name])}</Text> : null}
           </Text>
-          {t.note ? <Text style={st.note}>“{t.note}”</Text> : null}
+          {ev.note ? <Text style={st.note}>“{ev.note}”</Text> : null}
           {e.order ? <Text style={st.client}>{e.order.client_name}</Text> : null}
           <View style={st.meta}>
             {e.order ? <BranchTag id={e.order.branch_id} name={e.order.branch?.name} /> : null}

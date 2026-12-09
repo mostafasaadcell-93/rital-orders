@@ -5,13 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, R } from '@/lib/theme';
 import type { Factory } from '@/lib/types';
 import { Banner, Btn } from './ui';
+import { t } from '@/lib/i18n';
 
 export function FactoryField({ factories, value, onChange }: { factories: Factory[]; value: string; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const chosen = factories.find((f) => f.id === value) ?? null;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={st.label}>🏭 Source factory *</Text>
+      <Text style={st.label}>{t('🏭 Source factory *')}</Text>
       <Pressable onPress={() => setOpen(true)} style={({ pressed }) => [st.field, !chosen && st.fieldEmpty, pressed && { opacity: 0.8 }]}>
         {chosen ? (
           <View style={{ flex: 1 }}>
@@ -19,7 +20,7 @@ export function FactoryField({ factories, value, onChange }: { factories: Factor
             {chosen.name_ar ? <Text style={st.ar}>{chosen.name_ar}</Text> : null}
           </View>
         ) : (
-          <Text style={[st.name, { color: C.wine, flex: 1 }]}>{value ? 'Factory removed, choose again' : 'Choose the factory'}</Text>
+          <Text style={[st.name, { color: C.wine, flex: 1 }]}>{value ? t('Factory removed, choose again') : t('Choose the factory')}</Text>
         )}
         <Text style={st.chev}>▾</Text>
       </Pressable>
@@ -27,11 +28,11 @@ export function FactoryField({ factories, value, onChange }: { factories: Factor
         <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
           <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
             <View style={st.head}>
-              <Text style={st.title}>Which factory makes it?</Text>
-              <Text style={st.sub}>The worker sees this, so he knows who to blame if something is off 😄</Text>
+              <Text style={st.title}>{t('Which factory makes it?')}</Text>
+              <Text style={st.sub}>{t('The worker sees this, so he knows who to blame if something is off 😄')}</Text>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16 }}>
-              {!factories.length ? <Banner tone="warn" text="No factories yet. The owner can add them in 🏭 Factories." /> : null}
+              {!factories.length ? <Banner tone="warn" text={t('No factories yet. The owner can add them in 🏭 Factories.')} /> : null}
               {factories.map((f) => {
                 const on = f.id === value;
                 return (
@@ -50,7 +51,7 @@ export function FactoryField({ factories, value, onChange }: { factories: Factor
               })}
             </ScrollView>
             <View style={st.bar}>
-              <Btn title="Cancel" kind="ghost" onPress={() => setOpen(false)} />
+              <Btn title={t('Cancel')} kind="ghost" onPress={() => setOpen(false)} />
             </View>
           </SafeAreaView>
         </Modal>

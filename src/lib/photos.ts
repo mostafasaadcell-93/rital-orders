@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import { say } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 export const BUCKET = 'order-photos';
 
@@ -30,7 +31,7 @@ export async function pickPhotos(source: 'camera' | 'library'): Promise<string[]
   if (source === 'camera') {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      say('Camera', 'Allow camera access in Settings to take photos.');
+      say(t('Camera'), t('Allow camera access in Settings to take photos.'));
       return [];
     }
     result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
