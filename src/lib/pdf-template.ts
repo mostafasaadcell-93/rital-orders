@@ -84,7 +84,7 @@ export const THEMES: Record<string, Theme> = {
       .box b { font-family:var(--display); font-size:15px; }
       table.items th { border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); letter-spacing:.2em; font-weight:600; }
       table.items td b { font-family:var(--display); font-size:14.5px; }
-      td.ph img, .noph { border-radius:3px; border:1px solid var(--line); }
+      .pics img { border-radius:3px; border:1px solid var(--line); }
       .k { color:var(--gold); }
       table.tot tr.big td { font-family:var(--display); font-size:17px; border-top:1px solid var(--gold); }
       table.tot tr.due td { font-family:var(--display); font-size:15px; letter-spacing:.02em; }
@@ -118,7 +118,7 @@ export const THEMES: Record<string, Theme> = {
       .doc .meta { color:#FBE4E5; }
       .box { border-radius:0; border-top:3px solid var(--accent); }
       table.items th:first-child { border-left:4px solid var(--accent); }
-      td.ph img, .noph { border-radius:0; }
+      .pics img { border-radius:0; }
       table.tot tr.big td { border-top-color:var(--accent); }`,
   },
 };
@@ -145,7 +145,7 @@ export function orderSheetHtml(
 
   const rows = items
     .map((it, i) => {
-      const photo = it.photos[0] && photos[it.photos[0]];
+      const pics = it.photos.map((ph) => photos[ph]).filter(Boolean); // every photo of the product
       const unit = prices[it.id] ?? 0;
       const details = [
         it.code && `<span class="k">Code</span> ${esc(it.code)}`,
@@ -157,8 +157,9 @@ export function orderSheetHtml(
         .join('<br>');
       return `<tr>
         <td class="n">${i + 1}</td>
-        <td class="ph">${photo ? `<img src="${photo}">` : '<div class="noph"></div>'}</td>
-        <td><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}</td>
+        <td class="it"><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}${
+          pics.length ? `<div class="pics">${pics.map((src) => `<img src="${src}">`).join('')}</div>` : ''
+        }</td>
         <td class="c">${it.qty}</td>
         ${fac ? '' : `<td class="r">${money(unit, cur)}</td>
         <td class="r"><b>${money(unit * it.qty, cur)}</b></td>`}
@@ -191,8 +192,9 @@ export function orderSheetHtml(
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
   td.n { width: 22px; color: var(--muted); }
-  td.ph { width: 76px; }
-  td.ph img, .noph { width: 70px; height: 56px; object-fit: cover; border-radius: 5px; background: var(--soft); display: block; }
+  .pics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .pics img { width: 96px; height: 72px; object-fit: cover; border-radius: 5px; background: var(--soft); display: block; }
+  td.it b, .det { unicode-bidi: plaintext; text-align: left; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
   table.items th:first-child, table.items td:first-child { padding-left: 10px; }
   table.items th:last-child, table.items td:last-child { padding-right: 12px; }
@@ -236,8 +238,8 @@ export function orderSheetHtml(
   }
 
   <table class="items">
-    <thead><tr><th>#</th><th>Photo</th><th>Item</th><th style="text-align:center">Qty</th>${fac ? '' : '<th class="r">Unit</th><th class="r">Total</th>'}</tr></thead>
-    <tbody>${rows || `<tr><td colspan="${fac ? 4 : 6}">No items</td></tr>`}</tbody>
+    <thead><tr><th>#</th><th>Item</th><th style="text-align:center">Qty</th>${fac ? '' : '<th class="r">Unit</th><th class="r">Total</th>'}</tr></thead>
+    <tbody>${rows || `<tr><td colspan="${fac ? 3 : 5}">No items</td></tr>`}</tbody>
   </table>
 
   ${

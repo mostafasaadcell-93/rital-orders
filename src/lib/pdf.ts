@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { photoUrls } from './photos';
 import { orderSheetHtml, type SheetOptions } from './pdf-template';
+import { t } from './i18n';
 import type { Order, OrderPayment, OrderPrivate } from './types';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -42,17 +43,51 @@ async function inlinePhotos(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
+// Web app only: a top bar to go back to the app (the PDF page has no browser buttons on the
+// iPhone home-screen app) + print again. Hidden on the printed page.
+function webBar(appUrl: string) {
+  const back = t('← Back');
+  const print = t('🖨️ Print / Save PDF');
+  return `<div class="webbar">
+  <button onclick="goBack()">${back}</button>
+  <button class="p" onclick="window.print()">${print}</button>
+</div>
+<style>
+  .webbar { position: sticky; top: 0; z-index: 9; display: flex; gap: 10px; justify-content: space-between; padding: 10px 12px;
+            background: #fff; border-bottom: 1px solid #eee; }
+  .webbar button { font: 700 16px -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 10px 18px; border-radius: 999px;
+                   border: 1.5px solid #8C1C21; background: #fff; color: #8C1C21; cursor: pointer; }
+  .webbar button.p { background: #8C1C21; color: #fff; }
+  .phone .webbar { padding: 18px 22px; }
+  .phone .webbar button { font-size: 32px; padding: 18px 32px; border-width: 3px; }
+  @media print { .webbar { display: none !important; } }
+</style>
+<script>
+  // phones: show the full A4 page (zoomed out, pinch to zoom) instead of squeezing it into the phone's width
+  if (screen.width < 700) {
+    var vp = document.querySelector('meta[name=viewport]');
+    if (vp) vp.setAttribute('content', 'width=820');
+    document.documentElement.classList.add('phone');
+  }
+  function goBack() {
+    try { window.close(); } catch (e) {}
+    // still here (the browser kept the page open): go back, or straight to the app
+    setTimeout(function () { if (history.length > 1) history.back(); else location.href = ${JSON.stringify(appUrl)}; }, 300);
+  }
+</script>`;
+}
+
 export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, payments: OrderPayment[] = [], opts: SheetOptions = {}) {
   const shown = opts.factory ? (order.items ?? []).filter((i) => opts.factory!.itemIds.includes(i.id)) : (order.items ?? []);
-  const paths = shown.map((i) => i.photos[0]).filter((p): p is string => !!p);
+  const paths = shown.flatMap((i) => i.photos);
   const photos = await inlinePhotos(paths);
   const html = orderSheetHtml(order, priv, photos, payments.reduce((s, p) => s + p.amount, 0), opts);
 
   if (Platform.OS === 'web') {
     // desktop browser: open the sheet and let "Save as PDF" do the rest
     const w = window.open('', '_blank');
-    if (!w) throw new Error('Allow pop-ups to make the PDF');
-    w.document.write(html);
+    if (!w) throw new Error(t('Allow pop-ups to make the PDF'));
+    w.document.write(html.replace('<body>', '<body>' + webBar(window.location.href)));
     w.document.close();
     setTimeout(() => w.print(), 400);
     return;

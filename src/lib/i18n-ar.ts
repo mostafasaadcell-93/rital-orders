@@ -1,6 +1,9 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "Allow pop-ups to make the PDF": "اسمح بالنوافذ المنبثقة لإنشاء ملف PDF",
+  "← Back": "→ رجوع",
+  "🖨️ Print / Save PDF": "🖨️ طباعة / حفظ PDF",
   "\nBranch: {0}": "\nالفرع: {0}",
   "\n🏭 From {0}{1}": "\n🏭 من {0}{1}",
   " (overpaid {0})": " (دفع زيادة {0})",
