@@ -2,10 +2,11 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FactoryPdfModal } from '@/components/FactoryPdfModal';
-import { BranchTag, ItemsView } from '@/components/order-bits';
+import { BranchTag, ReceivedProgress } from '@/components/order-bits';
+import { TrackedItems } from '@/components/TrackedItems';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { computeMoney, deleteOrder, deletePayment, fetchEvents, fetchOrder, fetchPayments, fetchPrivate, ownerRelease, ownerSetStatus, useLive } from '@/lib/api';
+import { computeMoney, deleteOrder, deletePayment, fetchEvents, fetchOrder, fetchPayments, fetchPrivate, ownerSetStatus, useLive } from '@/lib/api';
 import { dayOnly, money, totals, when } from '@/lib/format';
 import { discardFromOutbox, useOutbox } from '@/lib/outbox';
 import { shareOrderPdf } from '@/lib/pdf';
@@ -14,16 +15,8 @@ import { C, R, STATUS } from '@/lib/theme';
 import type { Order, OrderEvent, OrderStatus } from '@/lib/types';
 import { ask, say } from '@/lib/dialog';
 import { titleFromItems } from '@/lib/drafts';
-
-const EVENT_TEXT: Record<string, string> = {
-  created: 'Order created',
-  taken: 'Taken',
-  released: 'Released (no worker)',
-  pending: 'Set back to Pending',
-  in_stock: 'Received in stock',
-  delivered: 'Delivered to the client',
-  edited: 'Order edited',
-};
+import { eventText } from '@/lib/event-text';
+import { receivedCount } from '@/lib/worker-actions';
 
 const confirm = ask;
 
@@ -157,7 +150,7 @@ export default function OwnerOrder() {
       </Section>
 
       <Section title={`Items (${order.items?.length ?? 0})`}>
-        <ItemsView items={order.items ?? []} prices={priv?.item_prices ?? {}} currency={cur} />
+        <TrackedItems items={order.items ?? []} status={order.status} mode="manager" prices={priv?.item_prices ?? {}} currency={cur} onChanged={reload} />
       </Section>
 
       <Section title="🔒 Payment">
@@ -201,7 +194,7 @@ export default function OwnerOrder() {
 
       <Section title="⚠️ Urgent changes">
         <Card style={{ borderColor: '#F1D9A6', backgroundColor: '#FFFBF2' }}>
-          <Text style={[st.muted, { marginBottom: 10 }]}>Fix a mistake: move the status, or free the order so another worker can take it.</Text>
+          <Text style={[st.muted, { marginBottom: 10 }]}>Fix a mistake: move the status yourself. Setting In Stock or Delivered also switches every product ON.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {(Object.keys(STATUS) as OrderStatus[])
               .filter((s) => s !== order.status)
@@ -217,17 +210,6 @@ export default function OwnerOrder() {
                   }}
                 />
               ))}
-            {order.taken_by ? (
-              <Btn
-                title={`Free from ${order.taker?.full_name?.split(' ')[0] ?? 'worker'}`}
-                kind="ghost"
-                busy={busy === 'release'}
-                onPress={async () => {
-                  if (await confirm('Free this order?', `${order.taker?.full_name ?? 'The worker'} will lose it and any worker can take it.`, 'Free it'))
-                    run('release', () => ownerRelease(order.id));
-                }}
-              />
-            ) : null}
           </View>
 {isOwner ? (
           <Btn
@@ -251,10 +233,10 @@ export default function OwnerOrder() {
 }
 
 function LiveStatus({ order }: { order: Order }) {
-  const steps: { key: OrderStatus | 'taken'; label: string; at: string | null; done: boolean }[] = [
-    { key: 'taken', label: order.taker ? `Taken by ${order.taker.full_name}` : 'Not taken yet', at: order.taken_at, done: !!order.taken_by },
-    { key: 'in_stock', label: 'Received in stock', at: order.received_at, done: order.status !== 'pending' },
-    { key: 'delivered', label: 'Delivered', at: order.delivered_at, done: order.status === 'delivered' },
+  const rc = receivedCount(order);
+  const steps: { key: string; label: string; at: string | null; done: boolean }[] = [
+    { key: 'in_stock', label: rc.total ? 'All products received from the factories' : 'Received in stock', at: order.received_at, done: order.status !== 'pending' },
+    { key: 'delivered', label: order.status === 'delivered' && order.taker ? `Delivered by ${order.taker.full_name}` : 'Delivered', at: order.delivered_at, done: order.status === 'delivered' },
   ];
   return (
     <Card style={st.live}>
@@ -262,6 +244,11 @@ function LiveStatus({ order }: { order: Order }) {
         <Text style={st.liveTitle}>● LIVE STATUS</Text>
         <StatusPill status={order.status} />
       </View>
+      {order.status !== 'delivered' && rc.total ? (
+        <View style={{ marginBottom: 10 }}>
+          <ReceivedProgress {...rc} />
+        </View>
+      ) : null}
       {steps.map((s, i) => (
         <View key={s.key} style={st.step}>
           <View style={[st.dot, s.done && st.dotOn]}>{s.done ? <Text style={st.tick}>✓</Text> : <Text style={st.stepNo}>{i + 1}</Text>}</View>
@@ -282,9 +269,10 @@ function Timeline({ events }: { events: OrderEvent[] }) {
       {[...events].reverse().map((e) => (
         <View key={e.id} style={st.ev}>
           <Text style={st.evText}>
-            {EVENT_TEXT[e.kind] ?? e.kind}
+            {eventText(e).icon} {eventText(e).label}
             {e.who?.full_name ? <Text style={{ color: C.wine }}> · {e.who.full_name}</Text> : null}
           </Text>
+          {eventText(e).note ? <Text style={st.evNote}>“{eventText(e).note}”</Text> : null}
           <Text style={st.muted}>{when(e.at)}</Text>
         </View>
       ))}
@@ -320,6 +308,7 @@ const st = StyleSheet.create({
   stepLabel: { fontSize: 15, fontWeight: '700', color: C.ink },
   ev: { paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: C.stone },
   evText: { fontSize: 14, color: C.ink, fontWeight: '600' },
+  evNote: { fontSize: 14, color: C.danger, marginTop: 2 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   rowK: { fontSize: 15, color: C.muted },
   rowV: { fontSize: 15, color: C.ink, fontWeight: '600' },

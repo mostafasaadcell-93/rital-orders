@@ -1,22 +1,21 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { BranchTag } from '@/components/order-bits';
+import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchWorkerOrders, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dayOnly, when } from '@/lib/format';
 import { C } from '@/lib/theme';
 import type { Order } from '@/lib/types';
-import { doAction, nextAction } from '@/lib/worker-actions';
+import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
 
-type Tab = 'open' | 'mine' | 'done';
+type Tab = 'waiting' | 'stock' | 'done';
 
 export default function Jobs() {
   const router = useRouter();
   const { profile, signOut } = useAuth();
-  const me = profile!.id;
-  const [tab, setTab] = useState<Tab>('open');
+  const [tab, setTab] = useState<Tab>('waiting');
   const [branch, setBranch] = useState<string>('all');
   const [busy, setBusy] = useState<string | null>(null);
   const live = useLive(fetchWorkerOrders, [], 'worker');
@@ -29,11 +28,11 @@ export default function Jobs() {
   const lists = useMemo(() => {
     const inBranch = (o: Order) => branch === 'all' || o.branch_id === branch;
     return {
-      open: orders.filter((o) => !o.taken_by && o.status !== 'delivered' && inBranch(o)),
-      mine: orders.filter((o) => o.taken_by === me && o.status !== 'delivered' && inBranch(o)),
+      waiting: orders.filter((o) => o.status === 'pending' && inBranch(o)),
+      stock: orders.filter((o) => o.status === 'in_stock' && inBranch(o)),
       done: orders.filter((o) => o.status === 'delivered' && inBranch(o)),
     };
-  }, [orders, me, branch]);
+  }, [orders, branch]);
   const shown = lists[tab];
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
@@ -58,14 +57,14 @@ export default function Jobs() {
         refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
         ListHeaderComponent={
           <View style={{ marginBottom: 14, gap: 10 }}>
-            {live.error ? <Banner tone="warn" text="No internet. Connect to take orders and update them." /> : null}
+            {live.error ? <Banner tone="warn" text="No internet. Connect to update orders." /> : null}
             <Chips<Tab>
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'open', label: `Open ${lists.open.length}` },
-                { value: 'mine', label: `My orders ${lists.mine.length}` },
-                { value: 'done', label: 'Delivered' },
+                { value: 'waiting', label: `⏳ From factory ${lists.waiting.length}` },
+                { value: 'stock', label: `📦 In stock ${lists.stock.length}` },
+                { value: 'done', label: '✅ Delivered' },
               ]}
             />
             {branches.length ? (
@@ -80,15 +79,16 @@ export default function Jobs() {
         ListEmptyComponent={
           live.data ? (
             <Empty
-              title={tab === 'open' ? 'No open orders 🎉' : tab === 'mine' ? 'You have no orders' : 'Nothing delivered lately'}
-              text={tab === 'mine' ? 'Take one from the Open tab.' : undefined}
+              title={tab === 'waiting' ? 'Nothing waiting from factories 🎉' : tab === 'stock' ? 'Nothing in stock to deliver' : 'Nothing delivered lately'}
+              text={tab === 'waiting' ? undefined : tab === 'stock' ? 'Orders land here when all their products are switched ON.' : undefined}
             />
           ) : live.error ? undefined : (
             <Loading />
           )
         }
         renderItem={({ item: o }) => {
-          const a = nextAction(o, me);
+          const a = nextAction(o);
+          const rc = receivedCount(o);
           const first = o.items?.[0]?.photos[0];
           return (
             <Card onPress={() => router.push(`/job/${o.id}`)}>
@@ -108,21 +108,21 @@ export default function Jobs() {
                     <Tag text={`${o.items?.length ?? 0} item${o.items?.length === 1 ? '' : 's'}`} />
                     {o.delivery_date && o.status !== 'delivered' ? <Tag text={`🚚 ${dayOnly(o.delivery_date)}`} /> : null}
                   </View>
+                  {o.status !== 'delivered' ? <ReceivedProgress {...rc} compact /> : null}
                   {o.status === 'delivered' ? <Text style={st.meta}>Delivered {when(o.delivered_at)} by {o.taker?.full_name ?? '—'}</Text> : null}
                 </View>
               </View>
               {a ? (
                 <Btn
                   title={a.label}
-                  kind={tab === 'open' ? 'primary' : 'soft'}
+                  kind="primary"
                   style={{ marginTop: 12 }}
                   busy={busy === o.id}
                   onPress={async () => {
                     setBusy(o.id);
-                    const ok = await doAction(a);
+                    await doAction(a);
                     await live.reload();
                     setBusy(null);
-                    if (ok && tab === 'open') setTab('mine');
                   }}
                 />
               ) : null}

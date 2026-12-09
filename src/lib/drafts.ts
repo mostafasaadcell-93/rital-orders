@@ -27,6 +27,7 @@ export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
       custom_notes: it.custom_notes ?? '',
       qty: String(it.qty),
       unit_price: s(p?.item_prices?.[it.id]),
+      factory_id: it.factory_id ?? '',
       photos: it.photos.map((path) => ({ path })),
     })),
     removedPhotos: [],

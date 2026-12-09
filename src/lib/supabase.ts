@@ -32,6 +32,11 @@ export function friendlyError(e: unknown): string {
   const msg = (e as { message?: string })?.message ?? String(e);
   if (msg.includes('ALREADY_TAKEN:')) return `Already taken by ${msg.split('ALREADY_TAKEN:')[1].trim()}. Pick another order.`;
   if (msg.includes('NOT_YOURS_OR_WRONG_STEP')) return 'This order changed. Pull down to refresh.';
+  if (msg.includes('ALREADY_DELIVERED')) return 'This order is already delivered.';
+  if (msg.includes('NOT_ALL_RECEIVED')) return 'Switch ON every product first.';
+  if (msg.includes('EMPTY_MESSAGE')) return 'Write what the problem is.';
+  if (/set_item_received|report_item_issue|clear_item_issue/.test(msg) && /function|schema cache/i.test(msg))
+    return 'The database needs the latest update (0008). Ask the owner to run it in Supabase.';
   if (msg.includes('NOT_ALLOWED')) return 'Your account is not allowed to do this.';
   if (msg.includes('NOT_FOUND')) return 'This order no longer exists.';
   if (msg.includes('Invalid login credentials')) return 'Wrong login details.';

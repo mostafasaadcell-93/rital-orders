@@ -30,6 +30,12 @@ export type OrderItem = {
   custom_notes: string | null;
   qty: number;
   photos: string[];
+  factory_id: string | null; // where this product comes from
+  received_at: string | null; // the worker switched it ON (arrived from the factory)
+  issue: string | null; // problem the worker reported
+  issue_at: string | null;
+  factory?: { name: string; name_ar: string | null } | null;
+  issuer?: { full_name: string } | null;
 };
 
 export type Order = {
@@ -73,7 +79,10 @@ export type OrderEvent = {
   order_id?: string;
   by_user?: string | null;
   prev_taker?: string | null;
+  item_id?: string | null;
+  note?: string | null;
   who?: { full_name: string } | null;
+  item?: { name: string } | null;
 };
 
 // payments after the deposit (owner only)
@@ -103,6 +112,7 @@ export type DraftItem = {
   custom_notes: string;
   qty: string;
   unit_price: string;
+  factory_id: string; // '' = not chosen yet (required before saving)
   photos: PhotoRef[];
 };
 

@@ -9,16 +9,7 @@ import { when } from '@/lib/format';
 import { markActivitySeen } from '@/lib/unread';
 import { C } from '@/lib/theme';
 import type { ActivityItem } from '@/lib/types';
-
-const TEXT: Record<string, { icon: string; label: string }> = {
-  created: { icon: '🆕', label: 'Order created' },
-  taken: { icon: '👷', label: 'Taken' },
-  released: { icon: '↩️', label: 'Freed (no worker)' },
-  pending: { icon: '🟡', label: 'Set to Pending' },
-  in_stock: { icon: '📦', label: 'Received in stock' },
-  delivered: { icon: '✅', label: 'Delivered' },
-  edited: { icon: '✏️', label: 'Edited' },
-};
+import { eventText } from '@/lib/event-text';
 
 type Filter = 'workers' | 'all';
 
@@ -61,14 +52,14 @@ export default function Activity() {
           />
         </View>
       }
-      ListEmptyComponent={live.data ? <Empty title="Nothing yet" text="Workers’ updates from all 3 branches show up here." /> : <Loading />}
+      ListEmptyComponent={live.data ? <Empty title="Nothing yet" text="Workers’ updates (every product received, problems, deliveries) show up here." /> : <Loading />}
       renderItem={({ item }) => <Row e={item} onPress={() => item.order && router.push(`/order/${item.order.id}`)} />}
     />
   );
 }
 
 function Row({ e, onPress }: { e: ActivityItem; onPress: () => void }) {
-  const t = TEXT[e.kind] ?? { icon: '•', label: e.kind };
+  const t = eventText(e);
   return (
     <Card onPress={e.order ? onPress : undefined} style={{ paddingVertical: 12 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
@@ -78,6 +69,7 @@ function Row({ e, onPress }: { e: ActivityItem; onPress: () => void }) {
             <Text style={st.no}>{e.order?.order_no ?? 'Deleted order'}</Text> · {t.label}
             {e.who?.full_name ? <Text style={{ color: C.wine }}> by {e.who.full_name}</Text> : null}
           </Text>
+          {t.note ? <Text style={st.note}>“{t.note}”</Text> : null}
           {e.order ? <Text style={st.client}>{e.order.client_name}</Text> : null}
           <View style={st.meta}>
             {e.order ? <BranchTag id={e.order.branch_id} name={e.order.branch?.name} /> : null}
@@ -94,6 +86,7 @@ const st = StyleSheet.create({
   line: { fontSize: 15, color: C.ink, fontWeight: '600', lineHeight: 21 },
   no: { color: C.wine, fontWeight: '800' },
   client: { fontSize: 14, color: C.muted, marginTop: 2 },
+  note: { fontSize: 14, color: C.danger, marginTop: 3, lineHeight: 19 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   time: { fontSize: 12, color: C.muted },
 });

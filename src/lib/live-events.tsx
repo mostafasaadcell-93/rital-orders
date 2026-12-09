@@ -1,7 +1,7 @@
 // In-app notifications (no push, works in Expo Go): listens to every new order event
 // and shows a banner to whoever should know about it.
-//   Owner  -> a worker took / received / delivered an order
-//   Worker -> a new order arrived, or the owner changed / freed an order that was his
+//   Owner  -> the worker switched a product ON/OFF, reported a problem, or the order is in stock / delivered
+//   Worker -> a new order arrived, or the owner changed an order / fixed a problem
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from './auth';
 import { supabase } from './supabase';
 import { C, R } from './theme';
+import { eventText } from './event-text';
 import type { OrderEvent } from './types';
 
 type Toast = { id: number; icon: string; title: string; body: string; href: string };
@@ -21,6 +22,7 @@ type Brief = {
   taken_by: string | null;
   taker: { full_name: string } | null;
   branch: { name: string } | null;
+  items: { id: string; name: string; received_at: string | null }[] | null;
 };
 
 let nextToastId = 0;
@@ -31,34 +33,46 @@ export const useLiveTick = () => useContext(Ctx).tick;
 async function brief(orderId: string): Promise<Brief | null> {
   const { data } = await supabase
     .from('orders')
-    .select('id, order_no, client_name, title, taken_by, taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name)')
+    .select(
+      'id, order_no, client_name, title, taken_by, taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name), items:order_items(id, name, received_at)',
+    )
     .eq('id', orderId)
     .maybeSingle();
   return (data as unknown as Brief) ?? null;
 }
 
-function ownerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
-  const who = o.taker?.full_name ?? 'A worker';
+const itemName = (ev: OrderEvent, o: Brief) => (o.items ?? []).find((i) => i.id === ev.item_id)?.name.split('\n')[0] ?? 'a product';
+
+function ownerToast(ev: OrderEvent, o: Brief, who: string): Omit<Toast, 'id'> | null {
   const href = `/order/${o.id}`;
+  const items = o.items ?? [];
+  const progress = `${items.filter((i) => i.received_at).length}/${items.length} received`;
+  if (ev.kind === 'item_received') return { icon: '☑️', title: `${o.order_no}: ${itemName(ev, o)} arrived`, body: `${who} · ${progress} · ${o.client_name}`, href };
+  if (ev.kind === 'item_unreceived') return { icon: '↩️', title: `${o.order_no}: ${itemName(ev, o)} switched OFF`, body: `${who} · ${progress}`, href };
+  if (ev.kind === 'item_issue') return { icon: '⚠️', title: `Problem on ${o.order_no}: ${itemName(ev, o)}`, body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'taken') return { icon: '👷', title: `${who} took ${o.order_no}`, body: `${o.client_name} · ${o.branch?.name ?? ''}`, href };
-  if (ev.kind === 'in_stock') return { icon: '📦', title: `${o.order_no} is in stock`, body: `Received by ${who} · ${o.client_name}`, href };
+  if (ev.kind === 'in_stock') return { icon: '📦', title: `${o.order_no} is all in stock`, body: `Every product received · ${o.client_name}`, href };
   if (ev.kind === 'delivered') return { icon: '✅', title: `${o.order_no} delivered`, body: `${who} · ${o.client_name}`, href };
   return null;
 }
 
-function workerToast(ev: OrderEvent, o: Brief, me: string): Omit<Toast, 'id'> | null {
+// there is one worker: he hears about every change the owner/employees make (not his own)
+function workerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
   const href = `/job/${o.id}`;
   if (ev.kind === 'created') return { icon: '🆕', title: `New order ${o.order_no ?? ''}`, body: `${o.branch?.name ?? ''} · ${o.title}`, href };
-  const wasMine = o.taken_by === me || ev.prev_taker === me;
-  if (!wasMine) return null;
-  if (ev.kind === 'released') return { icon: '⚠️', title: `${o.order_no} was taken off you`, body: 'The owner freed this order.', href };
-  if (ev.kind === 'taken') return { icon: '⚠️', title: `${o.order_no} moved to another worker`, body: o.taker?.full_name ?? '', href };
   if (ev.kind === 'edited') return { icon: '✏️', title: `${o.order_no} was edited`, body: 'The owner changed this order. Check the details.', href };
+  if (ev.kind === 'item_issue_fixed') return { icon: '👍', title: `${o.order_no}: problem fixed`, body: eventText({ ...ev, item: { name: itemName(ev, o) } }).label, href };
   if (ev.kind === 'pending' || ev.kind === 'in_stock' || ev.kind === 'delivered') {
     const label = ev.kind === 'pending' ? 'Pending' : ev.kind === 'in_stock' ? 'In Stock' : 'Delivered';
     return { icon: '⚠️', title: `${o.order_no} set to ${label}`, body: 'The owner changed the status.', href };
   }
   return null;
+}
+
+async function whoName(id: string | null | undefined) {
+  if (!id) return 'The worker';
+  const { data } = await supabase.from('profiles').select('full_name').eq('id', id).maybeSingle();
+  return (data?.full_name as string | undefined) ?? 'The worker';
 }
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {
@@ -109,7 +123,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         if (!ev.order_id || ev.by_user === me) return; // never tell people about their own actions
         const o = await brief(ev.order_id);
         if (!o) return;
-        const t = role === 'worker' ? workerToast(ev, o, me) : ownerToast(ev, o); // owners + employees
+        const t = role === 'worker' ? workerToast(ev, o) : ownerToast(ev, o, await whoName(ev.by_user)); // owners + employees
         if (t) push(t);
       })
       .subscribe();

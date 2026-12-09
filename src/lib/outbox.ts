@@ -143,6 +143,7 @@ async function syncOne(orderId: string) {
     dimensions: it.dimensions.trim() || null,
     custom_notes: it.custom_notes.trim() || null,
     qty: Math.max(1, Math.round(num(it.qty)) || 1),
+    factory_id: it.factory_id || null,
     photos: it.photos.map((p) => p.path).filter((p): p is string => !!p),
   }));
   if (items.length) {

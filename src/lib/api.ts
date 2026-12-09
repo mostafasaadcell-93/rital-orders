@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import type { ActivityItem, Branch, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
 
 const ORDER_SELECT =
-  '*, items:order_items(*), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
+  '*, items:order_items(*, factory:factories(name, name_ar), issuer:profiles!order_items_issue_by_fkey(full_name)), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
 
 const sortItems = (o: Order): Order => ({
   ...o,
@@ -83,7 +83,7 @@ export async function fetchPrivate(id: string): Promise<OrderPrivate | null> {
 export async function fetchEvents(id: string): Promise<OrderEvent[]> {
   const { data, error } = await supabase
     .from('order_events')
-    .select('id, kind, at, who:profiles(full_name)')
+    .select('id, kind, at, note, item_id, who:profiles(full_name), item:order_items(name)')
     .eq('order_id', id)
     .order('at', { ascending: true });
   if (error) throw error;
@@ -97,6 +97,20 @@ export async function takeOrder(id: string) {
 }
 export async function markReceived(id: string) {
   const { error } = await supabase.rpc('mark_received', { p_order: id });
+  if (error) throw error;
+}
+// one product arrived from its factory (ON) or not (OFF). All ON -> the order is In Stock.
+export async function setItemReceived(itemId: string, on: boolean): Promise<OrderStatus | null> {
+  const { data, error } = await supabase.rpc('set_item_received', { p_item: itemId, p_on: on });
+  if (error) throw error;
+  return ((data as { status?: OrderStatus } | null)?.status as OrderStatus) ?? null;
+}
+export async function reportItemIssue(itemId: string, message: string) {
+  const { error } = await supabase.rpc('report_item_issue', { p_item: itemId, p_msg: message });
+  if (error) throw error;
+}
+export async function clearItemIssue(itemId: string) {
+  const { error } = await supabase.rpc('clear_item_issue', { p_item: itemId });
   if (error) throw error;
 }
 export async function markDelivered(id: string) {
@@ -113,6 +127,10 @@ export async function ownerSetStatus(id: string, status: OrderStatus) {
   if (status === 'delivered') Object.assign(patch, { delivered_at: now });
   const { error } = await supabase.from('orders').update(patch).eq('id', id);
   if (error) throw error;
+  if (status !== 'pending') {
+    // the owner says it's here: switch every product ON too, so the worker's screen matches
+    await supabase.from('order_items').update({ received_at: now }).eq('order_id', id).is('received_at', null);
+  }
 }
 export async function ownerRelease(id: string) {
   const { error } = await supabase.from('orders').update({ taken_by: null, taken_at: null }).eq('id', id);
@@ -245,13 +263,13 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
 }
 
 // ---------- activity (owner) ----------
-export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered'];
+export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue'];
 
 export async function fetchActivity(limit = 120): Promise<ActivityItem[]> {
   const { data, error } = await supabase
     .from('order_events')
     .select(
-      'id, kind, at, order_id, by_user, prev_taker, who:profiles(full_name), order:orders(id, order_no, client_name, branch_id, branch:branches(name))',
+      'id, kind, at, order_id, by_user, prev_taker, note, item_id, who:profiles(full_name), item:order_items(name), order:orders(id, order_no, client_name, branch_id, branch:branches(name))',
     )
     .order('at', { ascending: false })
     .limit(limit);
@@ -281,9 +299,19 @@ export function computeMoney(order: Order, priv: OrderPrivate | null, payments: 
 }
 
 // ---------- factories (owner + employees) ----------
+// (cached so the order form can still pick factories with no internet)
+const FACTORIES_KEY = 'ro.factories';
+export function cachedFactories(): Factory[] {
+  try {
+    return JSON.parse(localStorage.getItem(FACTORIES_KEY) ?? '[]') as Factory[];
+  } catch {
+    return [];
+  }
+}
 export async function fetchFactories(): Promise<Factory[]> {
   const { data, error } = await supabase.from('factories').select('*').eq('active', true).order('sort').order('name');
   if (error) throw error;
+  localStorage.setItem(FACTORIES_KEY, JSON.stringify(data));
   return data as Factory[];
 }
 export async function addFactory(name: string, phone: string | null, nameAr: string | null = null) {

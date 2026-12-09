@@ -1,19 +1,17 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { BranchTag, ItemsView } from '@/components/order-bits';
+import { BranchTag, ReceivedProgress } from '@/components/order-bits';
+import { TrackedItems } from '@/components/TrackedItems';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
 import { fetchOrder, useLive } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { dayOnly, when } from '@/lib/format';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import { doAction, nextAction } from '@/lib/worker-actions';
+import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profile } = useAuth();
-  const me = profile!.id;
   const load = useCallback(async () => ({ o: await fetchOrder(id) }), [id]);
   const live = useLive(load, [id], `job-${id}`);
   const [busy, setBusy] = useState(false);
@@ -22,8 +20,8 @@ export default function Job() {
   const o = live.data.o;
   if (!o) return <Empty title="Order not found" text="The owner may have removed it." />;
 
-  const a = nextAction(o, me);
-  const mine = o.taken_by === me;
+  const a = nextAction(o);
+  const rc = receivedCount(o);
 
   return (
     <View style={{ flex: 1 }}>
@@ -48,28 +46,25 @@ export default function Job() {
         </Card>
 
         <Card>
-          <Text style={st.who}>
-            {o.status === 'delivered'
-              ? `✅ Delivered ${when(o.delivered_at)} by ${o.taker?.full_name ?? '—'}`
-              : mine
-                ? `👷 You took this order ${when(o.taken_at)}`
-                : o.taker
-                  ? `🔒 Taken by ${o.taker.full_name}`
-                  : '🟡 Nobody has taken this order yet'}
-          </Text>
-          {o.received_at && o.status !== 'pending' ? <Text style={st.line}>📦 Received {when(o.received_at)}</Text> : null}
+          {o.status === 'delivered' ? (
+            <Text style={st.who}>✅ Delivered {when(o.delivered_at)} by {o.taker?.full_name ?? '—'}</Text>
+          ) : (
+            <>
+              <ReceivedProgress {...rc} />
+              <Text style={[st.line, { marginTop: 8 }]}>
+                {o.status === 'in_stock'
+                  ? `📦 All in the stock since ${when(o.received_at)}. Pack it and deliver.`
+                  : 'Switch ON each product below when it arrives from its factory.'}
+              </Text>
+            </>
+          )}
           {o.branch?.phone ? (
-            <Btn
-              title={`📞 Call ${o.branch.name}`}
-              kind="soft"
-              style={{ marginTop: 12 }}
-              onPress={() => Linking.openURL(`tel:${o.branch!.phone}`)}
-            />
+            <Btn title={`📞 Call ${o.branch.name}`} kind="soft" style={{ marginTop: 12 }} onPress={() => Linking.openURL(`tel:${o.branch!.phone}`)} />
           ) : null}
         </Card>
 
-        <Section title={`Items (${o.items?.length ?? 0})`}>
-          <ItemsView items={o.items ?? []} />
+        <Section title={`Products (${o.items?.length ?? 0})`}>
+          <TrackedItems items={o.items ?? []} status={o.status} mode="worker" onChanged={live.reload} />
         </Section>
       </ScrollView>
 

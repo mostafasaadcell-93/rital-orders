@@ -7,28 +7,31 @@ One app, two roles:
 |---|---|---|---|
 | Logs in with | email + password | username + 6-digit PIN | username + 6-digit PIN |
 | Branches | all 3 (switches) | **only his branch** (set by the owner) | all 3 together |
-| Orders | create, edit, PDF, payments | same, in his branch | take → received → delivered |
+| Orders | create, edit, PDF, payments | same, in his branch | switch each product ON → delivered |
 | Prices, client phone, payments | yes | yes, his branch only | **never** |
 | Change status / free from worker | yes | yes, his branch | — |
 | Delete orders, manage team | yes | no | no |
 
 ## Order life cycle
 
+Every product has a **source factory** (required when creating the order). The worker sees it (read only).
+
 | Status | Means | Who moves it |
 |---|---|---|
-| 🟡 Pending | waiting for the factory | created by the owner; a worker **takes** it (locked to him) |
-| 🔵 In Stock | the factory delivered it to the stock | the worker who took it taps **Received from factory** |
-| 🟢 Delivered | packaged and on the truck to the client | the same worker taps **Packaged & on the truck** |
+| 🟡 Pending | waiting for the factories | created by the owner/employee |
+| 🔵 In Stock | **every** product arrived | the worker switches each product **ON** as it arrives; when all are ON the order becomes In Stock by itself (switching one OFF puts it back) |
+| 🟢 Delivered | packaged and on the truck to the client | the worker taps **Packaged & on the truck** |
 
-Two workers tapping **Take** at the same moment: exactly one gets it, the other sees
-"Already taken by *name*". Tested with 20 simultaneous taps (`supabase/tests`).
+* No "take" step (there is one worker).
+* ⚠️ The worker can **report a problem** on any product (e.g. "wrong color"); the owner gets it live and marks it fixed.
+* Adding a product to an In Stock order puts it back to Pending until that product arrives.
 
-The owner can override any of this (urgent changes): set any status, free an order from a worker, edit or delete it.
+The owner can override any of this (urgent changes): set any status (In Stock / Delivered also switch every product ON), edit or delete it.
 
 ## In-app notifications (no push needed)
 
-* A live banner slides down when something happens: the owner hears when a worker takes, receives or delivers an order;
-  workers hear about new orders and when the owner changes or frees an order that was theirs.
+* A live banner slides down when something happens: the owner hears every product the worker switches ON (with "2/4 received"),
+  every problem report, and when an order is all in stock / delivered; the worker hears about new orders, edits and fixed problems.
 * Owner: 🔔 **Activity** page (all branches) with an unread count.
 
 ## Factories
@@ -68,7 +71,7 @@ supabase/tests/                          local tests of the rules
 | # | Step | Where |
 |---|---|---|
 | 1 | Create a free project | supabase.com → New project |
-| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` and `0005_employees.sql`, `0006_factories.sql`, `0007_factory_list.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
+| 2 | Run `supabase/migrations/0001_init.sql`, then `0003_payments_and_activity.sql` and `0005_employees.sql`, `0006_factories.sql`, `0007_factory_list.sql`, `0008_item_tracking.sql` (0002 is already inside 0001 for new projects) | Dashboard → SQL Editor |
 | 3 | Create the owner login (email + password, tick *Auto Confirm*) | Dashboard → Authentication → Users → Add user |
 | 4 | Edit + run `supabase/setup_owner.sql` (owner email + name) | SQL Editor |
 | 5 | Deploy the worker function: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase functions deploy manage-workers` | your PC terminal |
@@ -91,4 +94,4 @@ Database rules test (needs a local Postgres):
 
 * Desktop for the office PC (web build as an installable app)
 * App Store / Google Play builds with EAS (`npx eas-cli@latest build`), no Mac needed
-* Push notifications (owner: "Ali took RA-0007"; workers: "new order")
+* Push notifications (owner: "RA-0007: sofa arrived"; workers: "new order")

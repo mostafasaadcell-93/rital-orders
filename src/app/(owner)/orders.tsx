@@ -10,6 +10,7 @@ import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
 import type { Order, OrderStatus } from '@/lib/types';
 import { titleFromItems } from '@/lib/drafts';
+import { receivedCount } from '@/lib/worker-actions';
 
 type Filter = 'all' | OrderStatus | 'owed';
 
@@ -161,8 +162,9 @@ export default function Orders() {
 
 function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?: string; onPress: () => void }) {
   const first = o.items?.[0]?.photos[0];
+  const rc = receivedCount(o);
   return (
-    <Card onPress={onPress}>
+    <Card onPress={onPress} style={rc.issues && o.status !== 'delivered' ? { borderColor: '#F2C3BC', borderWidth: 1.5 } : undefined}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Photo uri={thumb} cacheKey={first} size={64} />
         <View style={{ flex: 1 }}>
@@ -177,13 +179,18 @@ function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?:
           <View style={[st.top, { marginTop: 6 }]}>
             {o.status === 'delivered' ? (
               <Tag text={`✓ ${o.taker?.full_name ?? 'Delivered'}`} color="#1E7A43" bg="#E2F4E9" />
-            ) : o.taker ? (
-              <Tag text={`👷 ${o.taker.full_name}`} color={C.ink} bg={C.sandSoft} />
+            ) : rc.total ? (
+              <Tag text={`📦 ${rc.got}/${rc.total} received`} color={rc.got === rc.total ? '#1E7A43' : C.ink} bg={rc.got === rc.total ? '#E2F4E9' : C.sandSoft} />
             ) : (
-              <Tag text="Not taken yet" />
+              <Tag text="Waiting" />
             )}
             <Text style={st.meta}>{when(o.updated_at)}</Text>
           </View>
+          {rc.issues && o.status !== 'delivered' ? (
+            <View style={{ marginTop: 6 }}>
+              <Tag text={`⚠️ ${rc.issues} problem${rc.issues === 1 ? '' : 's'} reported`} color={C.white} bg={C.danger} />
+            </View>
+          ) : null}
           {cash && cash.total > 0 ? (
             <View style={{ marginTop: 6 }}>
               {cash.balance > 0.001 ? (

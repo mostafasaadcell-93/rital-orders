@@ -51,7 +51,7 @@ export default function Welcome() {
           <Text style={st.emoji}>🔧</Text>
           <View style={{ flex: 1 }}>
             <Text style={st.roleTitle}>I’m a Worker</Text>
-            <Text style={st.roleText}>Take orders from all branches and update their status</Text>
+            <Text style={st.roleText}>Check products from all branches as they arrive</Text>
           </View>
         </Pressable>
       </ScrollView>

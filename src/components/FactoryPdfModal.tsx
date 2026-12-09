@@ -97,6 +97,11 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
                 <Pressable onPress={() => setPicked(items.filter((i) => !sentTo[i.id]).map((i) => i.id))} hitSlop={8}>
                   <Text style={st.link}>Not sent yet</Text>
                 </Pressable>
+                {[...new Map(items.filter((i) => i.factory && i.factory_id).map((i) => [i.factory_id!, i.factory!.name])).entries()].map(([fid, name]) => (
+                  <Pressable key={fid} onPress={() => setPicked(items.filter((i) => i.factory_id === fid).map((i) => i.id))} hitSlop={8}>
+                    <Text style={st.link}>{name}&apos;s</Text>
+                  </Pressable>
+                ))}
                 <Pressable onPress={() => setPicked([])} hitSlop={8}>
                   <Text style={st.link}>Clear</Text>
                 </Pressable>
@@ -117,6 +122,7 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
                         × {it.qty}
                         {it.color ? ` · ${it.color.split('\n')[0]}` : ''}
                       </Text>
+                      {it.factory ? <Text style={st.src}>🏭 {factoryLabel(it.factory)}</Text> : null}
                       {(sentTo[it.id] ?? []).map((s, k) => (
                         <View key={k} style={st.sent}>
                           <Text style={st.sentText}>
@@ -155,7 +161,17 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
           {step === 'items' ? (
             <>
               <Btn title="Cancel" kind="ghost" style={{ flex: 1 }} onPress={onClose} />
-              <Btn title={`Next (${picked.length})`} style={{ flex: 1.4 }} disabled={!picked.length} onPress={() => setStep('factory')} />
+              <Btn
+                title={`Next (${picked.length})`}
+                style={{ flex: 1.4 }}
+                disabled={!picked.length}
+                onPress={() => {
+                  // all chosen products come from one factory -> it's already selected
+                  const srcs = [...new Set(items.filter((i) => picked.includes(i.id)).map((i) => i.factory_id))];
+                  if (srcs.length === 1 && srcs[0]) setFactoryId(srcs[0]);
+                  setStep('factory');
+                }}
+              />
             </>
           ) : (
             <>
@@ -174,13 +190,14 @@ const st = StyleSheet.create({
   stepNo: { fontSize: 12, fontWeight: '700', color: C.wine, letterSpacing: 1, textTransform: 'uppercase' },
   title: { fontSize: 24, fontWeight: '800', color: C.ink, marginTop: 2 },
   sub: { fontSize: 14, color: C.muted, marginTop: 4, lineHeight: 19 },
-  quick: { flexDirection: 'row', gap: 18, marginBottom: 12 },
+  quick: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8, marginBottom: 12 },
   link: { color: C.wine, fontWeight: '700', fontSize: 14 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: R.lg, borderWidth: 1.5, marginBottom: 10 },
   itemOff: { borderColor: C.line, backgroundColor: '#FAFAFA' },
   itemOn: { borderColor: C.wine, backgroundColor: C.wineSoft },
   itemName: { fontSize: 15, fontWeight: '700', color: C.ink },
   itemMeta: { fontSize: 13, color: C.muted, marginTop: 2 },
+  src: { fontSize: 13, color: C.ink, fontWeight: '600', marginTop: 3 },
   sent: { alignSelf: 'flex-start', backgroundColor: '#E2F4E9', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginTop: 5 },
   sentText: { color: '#1E7A43', fontSize: 12, fontWeight: '700' },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: '#CFC6C4', alignItems: 'center', justifyContent: 'center' },
