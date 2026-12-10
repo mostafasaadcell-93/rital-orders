@@ -157,9 +157,9 @@ export function orderSheetHtml(
         .join('<br>');
       return `<tr>
         <td class="n">${i + 1}</td>
-        <td class="it"><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}${
+        <td class="it"><div class="keep"><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}${
           pics.length ? `<div class="pics">${pics.map((src) => `<img src="${src}">`).join('')}</div>` : ''
-        }</td>
+        }</div></td>
         <td class="c">${it.qty}</td>
         ${fac ? '' : `<td class="r">${money(unit, cur)}</td>
         <td class="r"><b>${money(unit * it.qty, cur)}</b></td>`}
@@ -193,9 +193,10 @@ export function orderSheetHtml(
   table.items tr { page-break-inside: avoid; }
   td.n { width: 22px; color: var(--muted); }
   /* 2 photos per row, sized from the column (not fixed pixels) so they never stack, whatever the paper or phone */
-  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; width: 100%; break-inside: avoid; page-break-inside: avoid; }
-  .pics img { width: calc(50% - 4px); max-width: 250px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px;
+  .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 250px)); gap: 8px; margin-top: 8px; break-inside: avoid; page-break-inside: avoid; }
+  .pics img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px;
               background: var(--soft); display: block; break-inside: avoid; }
+  .keep { break-inside: avoid; page-break-inside: avoid; display: block; }
   td.it { width: 100%; }
   td.it b, .det { unicode-bidi: plaintext; text-align: left; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
