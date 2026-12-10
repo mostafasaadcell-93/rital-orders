@@ -1,12 +1,13 @@
 // Team page (owner only): workers (all branches, no prices) + employees (one branch, full access there)
 import { Redirect, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Field, Loading, Section, Tag } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchWorkers, manageWorkers } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { say } from '@/lib/dialog';
+import { ask, say } from '@/lib/dialog';
+import { dayOnly } from '@/lib/format';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Branch, Profile } from '@/lib/types';
@@ -49,8 +50,31 @@ export default function Team() {
 
   const branchName = useCallback((id: string | null) => branches.find((b) => b.id === id)?.name ?? '', [branches]);
   const branchShown = useCallback((id: string | null) => (branchName(id) ? t(branchName(id)) : t('No branch')), [branchName]);
-  const employees = useMemo(() => (team ?? []).filter((p) => p.role === 'employee'), [team]);
-  const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker'), [team]);
+  const employees = useMemo(() => (team ?? []).filter((p) => p.role === 'employee' && !p.removed_at), [team]);
+  const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker' && !p.removed_at), [team]);
+  const removed = useMemo(() => (team ?? []).filter((p) => !!p.removed_at), [team]);
+  const [showRemoved, setShowRemoved] = useState(false);
+
+  async function remove(p: Profile) {
+    const ok = await ask(
+      t('Remove {0}?', [p.full_name]),
+      t('Their login is deleted for good: they can never log in again and they leave the team list. Their name stays on every order they worked on. This cannot be undone.'),
+      t('Remove'),
+      true,
+    );
+    if (!ok) return;
+    setBusy(p.id);
+    try {
+      await manageWorkers({ action: 'remove', id: p.id });
+      say(t('Done'), t('{0} was removed. Old orders still show the name.', [p.full_name]));
+      await load();
+    } catch (e) {
+      const m = friendlyError(e);
+      say(t('Could not remove'), /Unknown action/.test(m) ? t('Update the manage-workers function in Supabase first (see the 0010 step).') : m);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   if (profile?.role !== 'owner') return <Redirect href="/orders" />;
 
@@ -138,6 +162,9 @@ export default function Team() {
           onPress={() => update(p, { active: !p.active })}
         />
       </View>
+      <Pressable onPress={() => remove(p)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 12 }} disabled={busy === p.id}>
+        <Text style={st.remove}>{t('🗑️ Remove from the team')}</Text>
+      </Pressable>
     </Card>
   );
 
@@ -214,6 +241,25 @@ export default function Team() {
           <Section title={t('Workers ({0})', [workers.length])}>
             {workers.length ? workers.map(person) : <Empty title={t('No workers yet')} />}
           </Section>
+          {removed.length ? (
+            <View style={{ marginTop: 8 }}>
+              <Pressable onPress={() => setShowRemoved(!showRemoved)} hitSlop={8}>
+                <Text style={st.removedHead}>
+                  {showRemoved ? '▾' : '▸'} {t('Removed ({0})', [removed.length])}
+                </Text>
+              </Pressable>
+              {showRemoved
+                ? removed.map((p) => (
+                    <View key={p.id} style={st.removedRow}>
+                      <Text style={st.removedName}>{p.full_name}</Text>
+                      <Text style={st.user}>
+                        {p.role === 'employee' ? t('Employee') : t('Worker')} · {t('removed {0}', [dayOnly(p.removed_at?.slice(0, 10))])}
+                      </Text>
+                    </View>
+                  ))
+                : null}
+            </View>
+          ) : null}
         </>
       ) : null}
       <Text style={st.note}>{t('Disabled accounts are logged out and see nothing. Their name stays on the orders they handled.')}</Text>
@@ -226,6 +272,10 @@ const st = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '800', color: C.ink },
   user: { fontSize: 14, color: C.muted, marginTop: 2 },
   btns: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  remove: { color: C.danger, fontWeight: '700', fontSize: 14 },
+  removedHead: { fontSize: 15, fontWeight: '800', color: C.muted },
+  removedRow: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  removedName: { fontSize: 16, fontWeight: '700', color: C.muted },
   explain: { fontSize: 13, color: C.muted, lineHeight: 19, marginTop: 10, marginBottom: 12 },
   label: { fontSize: 13, fontWeight: '600', color: C.muted, marginBottom: 6 },
   group: { fontSize: 14, fontWeight: '800', color: C.ink, marginBottom: 8, marginTop: 4 },

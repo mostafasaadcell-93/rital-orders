@@ -127,5 +127,27 @@ Deno.serve(async (req) => {
     return reply(200, { ok: true });
   }
 
+  // 4) remove for good: the login is destroyed, the name stays on every old order
+  if (body.action === 'remove') {
+    const id = String(body.id ?? '');
+    const { data: target } = await admin.from('profiles').select('id, role, removed_at').eq('id', id).maybeSingle();
+    if (!target || (target.role !== 'worker' && target.role !== 'employee')) return reply(404, { error: 'Account not found' });
+    if (target.removed_at) return reply(200, { ok: true });
+
+    // locked forever + a random password + the username freed (the old email is renamed)
+    const { error: authErr } = await admin.auth.admin.updateUserById(id, {
+      email: `removed-${id}@workers.ritalorders.app`,
+      password: crypto.randomUUID() + crypto.randomUUID(),
+      ban_duration: '876000h',
+    });
+    if (authErr) return reply(400, { error: authErr.message });
+    const { error } = await admin
+      .from('profiles')
+      .update({ active: false, removed_at: new Date().toISOString(), username: null })
+      .eq('id', id);
+    if (error) return reply(400, { error: error.message });
+    return reply(200, { ok: true });
+  }
+
   return reply(400, { error: 'Unknown action' });
 });

@@ -157,13 +157,11 @@ export async function deleteOrder(order: Order) {
 // ---------- workers (owner) ----------
 // the owner's team: workers + employees
 export async function fetchWorkers(): Promise<Profile[]> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, username, role, active, branch_id')
-    .in('role', ['worker', 'employee'])
-    .order('full_name');
+  const q = (cols: string) => supabase.from('profiles').select(cols).in('role', ['worker', 'employee']).order('full_name');
+  let { data, error } = await q('id, full_name, username, role, active, branch_id, removed_at');
+  if (error && /removed_at/.test(error.message)) ({ data, error } = await q('id, full_name, username, role, active, branch_id')); // before 0010
   if (error) throw error;
-  return data as Profile[];
+  return data as unknown as Profile[];
 }
 export async function manageWorkers(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('manage-workers', { body });

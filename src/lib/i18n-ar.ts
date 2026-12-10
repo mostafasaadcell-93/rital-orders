@@ -1,6 +1,12 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "Removed ({0})": "المحذوفون ({0})",
+  "Their login is deleted for good: they can never log in again and they leave the team list. Their name stays on every order they worked on. This cannot be undone.": "سيُحذف دخوله نهائياً: لن يستطيع الدخول مجدداً وسيختفي من قائمة الفريق. يبقى اسمه على كل الطلبيات التي عمل عليها. لا يمكن التراجع عن هذا.",
+  "Update the manage-workers function in Supabase first (see the 0010 step).": "حدّث وظيفة manage-workers في Supabase أولاً (راجع خطوة 0010).",
+  "removed {0}": "حُذف {0}",
+  "{0} was removed. Old orders still show the name.": "تم حذف {0}. الطلبيات القديمة ما زالت تُظهر الاسم.",
+  "🗑️ Remove from the team": "🗑️ حذف من الفريق",
   "This is the owner account. Go back and tap \"I’m the Owner\".": "هذا حساب المالك. ارجع واضغط «أنا المالك».",
   "This is an employee account. Go back and tap \"I’m an Employee\".": "هذا حساب موظف. ارجع واضغط «أنا موظف».",
   "This is a worker account. Go back and tap \"I’m a Worker\".": "هذا حساب عامل. ارجع واضغط «أنا عامل».",

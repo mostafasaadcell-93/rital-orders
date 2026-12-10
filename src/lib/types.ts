@@ -8,6 +8,7 @@ export type Profile = {
   role: Role;
   active: boolean;
   branch_id: string | null; // employees only: the one branch they work in
+  removed_at?: string | null; // removed from the team: no login any more, name kept on old orders
 };
 
 export type Branch = {
