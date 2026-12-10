@@ -1,6 +1,9 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "This is the owner account. Go back and tap \"I’m the Owner\".": "هذا حساب المالك. ارجع واضغط «أنا المالك».",
+  "This is an employee account. Go back and tap \"I’m an Employee\".": "هذا حساب موظف. ارجع واضغط «أنا موظف».",
+  "This is a worker account. Go back and tap \"I’m a Worker\".": "هذا حساب عامل. ارجع واضغط «أنا عامل».",
   "⚠️ Not uploaded yet": "⚠️ لم تُرفع بعد",
   "🔄 Try again now": "🔄 حاول الآن",
   "1 order": "طلبية واحدة",

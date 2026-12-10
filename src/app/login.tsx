@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { Banner, Btn, Field } from '@/components/ui';
+import { expectRole, useAuth } from '@/lib/auth';
 import { friendlyError, supabase, workerEmail } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import { t } from '@/lib/i18n';
@@ -15,15 +16,22 @@ export default function Login() {
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const { loginRefused, clearLoginRefused } = useAuth();
 
   async function submit() {
     setErr(null);
+    clearLoginRefused();
     if (!id.trim() || !secret) return setErr(isOwner ? t('Enter your email and password.') : t('Enter your username and PIN.'));
     setBusy(true);
     const email = isOwner ? id.trim().toLowerCase() : workerEmail(id);
+    // this page only opens its own kind of account (checked as soon as the account loads)
+    expectRole(isOwner ? 'owner' : isEmployee ? 'employee' : 'worker');
     const { error } = await supabase.auth.signInWithPassword({ email, password: secret });
     setBusy(false);
-    if (error) setErr(friendlyError(error));
+    if (error) {
+      expectRole(null);
+      setErr(friendlyError(error));
+    }
     // success: the app moves to the right screen by itself
   }
 
@@ -37,7 +45,7 @@ export default function Login() {
         <Text style={{ color: C.muted, marginBottom: 24, fontSize: 15 }}>
           {isOwner ? t('Log in with your owner email and password.') : t('Log in with the username and 6-digit PIN the owner gave you.')}
         </Text>
-        {err ? <Banner tone="error" text={err} /> : null}
+        {err || loginRefused ? <Banner tone="error" text={(err ?? loginRefused)!} /> : null}
         <Field
           label={isOwner ? t('Email') : t('Username')}
           value={id}

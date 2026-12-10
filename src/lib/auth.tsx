@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
-import type { Profile } from './types';
+import type { Profile, Role } from './types';
 import { t } from './i18n';
 
 type AuthState = {
@@ -12,6 +12,20 @@ type AuthState = {
   branchId: string | null;
   setBranch: (id: string | null) => void;
   signOut: () => Promise<void>;
+  loginRefused: string | null; // logged in through the wrong page (e.g. an employee on the Worker login)
+  clearLoginRefused: () => void;
+};
+
+// The login page says which kind of account it accepts, right before signing in.
+// (kept in an object on purpose: the web build's minifier mis-optimised a plain variable here)
+const pendingLogin: { role: Role | null } = { role: null };
+export function expectRole(r: Role | null) {
+  pendingLogin.role = r;
+}
+const WRONG_DOOR: Record<string, string> = {
+  owner: 'This is the owner account. Go back and tap "I’m the Owner".',
+  employee: 'This is an employee account. Go back and tap "I’m an Employee".',
+  worker: 'This is a worker account. Go back and tap "I’m a Worker".',
 };
 
 const Ctx = createContext<AuthState | null>(null);
@@ -32,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [loginRefused, setLoginRefused] = useState<string | null>(null);
   const [branchId, setBranchId] = useState<string | null>(() => localStorage.getItem(BRANCH_KEY));
 
   const loadProfile = useCallback(async (s: Session | null) => {
@@ -46,6 +61,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', s.user.id)
       .maybeSingle();
     if (data) {
+      const want: Role | null = pendingLogin.role;
+      pendingLogin.role = null;
+      if (want !== null && data.role !== want) {
+        // wrong login page: never open the app, sign straight back out
+        localStorage.removeItem(PROFILE_KEY);
+        setProfile(null);
+        setProfileError(null);
+        setLoginRefused(t(WRONG_DOOR[data.role] ?? 'Your account is not allowed to do this.'));
+        await supabase.auth.signOut();
+        return;
+      }
       setProfile(data as Profile);
       setProfileError(null);
       localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
@@ -93,9 +119,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // employees are locked to their own branch, whatever was picked before
   const effectiveBranch = profile?.role === 'employee' ? profile.branch_id : branchId;
+  const clearLoginRefused = useCallback(() => setLoginRefused(null), []);
   const value = useMemo(
-    () => ({ ready, session, profile, profileError, branchId: effectiveBranch, setBranch, signOut }),
-    [ready, session, profile, profileError, effectiveBranch, setBranch, signOut],
+    () => ({ ready, session, profile, profileError, branchId: effectiveBranch, setBranch, signOut, loginRefused, clearLoginRefused }),
+    [ready, session, profile, profileError, effectiveBranch, setBranch, signOut, loginRefused, clearLoginRefused],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
