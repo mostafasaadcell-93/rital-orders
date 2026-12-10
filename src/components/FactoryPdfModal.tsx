@@ -10,7 +10,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 import { factoryLabel, type Factory, type FactorySend, type Order, type OrderPayment, type OrderPrivate } from '@/lib/types';
 import { Banner, Btn, Loading, Photo, usePhotoUrls } from './ui';
-import { t, tn } from '@/lib/i18n';
+import { getLang, t, tn } from '@/lib/i18n';
 
 type Props = {
   visible: boolean;
@@ -43,11 +43,14 @@ export function FactoryPdfModal({ visible, order, priv, payments, onClose, onSen
       .catch((e) => setErr(friendlyError(e)));
   }, [visible, order.id]);
 
-  // item id -> where it was already sent
+  // item id -> where it was already sent: ONE line per factory (the last time), even if sent to it many times
   const sentTo = useMemo(() => {
-    const m: Record<string, { name: string; at: string }[]> = {};
-    for (const s of sends) for (const id of s.item_ids) (m[id] ??= []).push({ name: s.factory ? factoryLabel(s.factory) : t('Factory'), at: s.created_at });
-    return m;
+    const m: Record<string, Map<string, { name: string; at: string }>> = {};
+    for (const s of sends) {
+      const name = s.factory ? (getLang() === 'ar' ? s.factory.name_ar || s.factory.name : s.factory.name) : t('Factory');
+      for (const id of s.item_ids) (m[id] ??= new Map()).set(s.factory_id ?? name, { name, at: s.created_at }); // sends come oldest first
+    }
+    return Object.fromEntries(Object.entries(m).map(([id, byFactory]) => [id, [...byFactory.values()]]));
   }, [sends]);
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
