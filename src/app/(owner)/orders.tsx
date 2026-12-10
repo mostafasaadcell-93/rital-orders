@@ -14,6 +14,7 @@ import { titleFromItems } from '@/lib/drafts';
 import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { LangToggle } from '@/components/Lang';
+import { DriverPicker } from '@/components/DriverPicker';
 
 type Filter = 'all' | OrderStatus | 'owed';
 
@@ -24,6 +25,7 @@ export default function Orders() {
   const branch = cachedBranches().find((b) => b.id === branchId);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
+  const [driverFor, setDriverFor] = useState<Order | null>(null);
   const live = useLive(() => (branchId ? fetchBranchOrders(branchId) : Promise.resolve([] as Order[])), [branchId], `owner-${branchId}`);
   const waiting = useOutbox().filter((j) => j.draft.branch_id === branchId);
   const unread = useUnread();
@@ -61,7 +63,7 @@ export default function Orders() {
     return orders.filter(
       (o) =>
         (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
-        (!s || `${o.order_no} ${o.client_name} ${o.title} ${o.taker?.full_name ?? ''}`.toLowerCase().includes(s)),
+        (!s || `${o.order_no} ${o.client_name} ${o.title} ${o.taker?.full_name ?? ''} ${o.driver?.name ?? ''}`.toLowerCase().includes(s)),
     );
   }, [orders, filter, q, owes]);
 
@@ -77,15 +79,20 @@ export default function Orders() {
           headerLeft: () =>
             isEmployee ? null : (
               <Pressable onPress={() => router.replace('/branches')} hitSlop={10}>
-                <Text style={st.headBtn}>{t('⇄ Branch')}</Text>
+                <Text style={[st.headBtn, { fontSize: 20 }]} accessibilityLabel={t('Change branch')}>⇄</Text>
               </Pressable>
             ),
           headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 6 }}>
-              <LangToggle />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: 4 }}>
+              <LangToggle compact />
               <Pressable onPress={() => router.push('/factories')} hitSlop={10}>
                 <Text style={st.headBtn}>🏭</Text>
               </Pressable>
+              {!isEmployee ? (
+                <Pressable onPress={() => router.push('/drivers')} hitSlop={10}>
+                  <Text style={st.headBtn}>🚚</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => router.push('/activity')} hitSlop={10}>
                 <Text style={st.headBtn}>🔔</Text>
                 {unread ? (
@@ -158,9 +165,16 @@ export default function Orders() {
           )
         }
         renderItem={({ item: o }) => (
-          <OrderRow o={o} cash={cash[o.id]} thumb={thumbs[o.items?.[0]?.photos[0] ?? '']} onPress={() => router.push(`/order/${o.id}`)} />
+          <OrderRow
+            o={o}
+            cash={cash[o.id]}
+            thumb={thumbs[o.items?.[0]?.photos[0] ?? '']}
+            onPress={() => router.push(`/order/${o.id}`)}
+            onDriver={() => setDriverFor(o)}
+          />
         )}
       />
+      {driverFor ? <DriverPicker order={driverFor} onClose={() => setDriverFor(null)} onDone={() => void live.reload()} /> : null}
       <View style={st.fabWrap}>
         <Btn title={t('＋ New order')} big onPress={() => router.push('/order/new')} />
       </View>
@@ -168,7 +182,7 @@ export default function Orders() {
   );
 }
 
-function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?: string; onPress: () => void }) {
+function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Money; thumb?: string; onPress: () => void; onDriver: () => void }) {
   const first = o.items?.[0]?.photos[0];
   const rc = receivedCount(o);
   return (
@@ -212,6 +226,12 @@ function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?:
               )}
             </View>
           ) : null}
+          {/* 🚚 the driver, right from the list (tap to choose / change) */}
+          <Pressable onPress={onDriver} hitSlop={6} style={[st.driver, !o.driver && st.driverEmpty]}>
+            <Text style={[st.driverTxt, !o.driver && { color: C.wine }]} numberOfLines={1}>
+              {o.driver ? t('🚚 {0}', [o.driver.name]) : t('🚚 Choose driver')}
+            </Text>
+          </Pressable>
         </View>
       </View>
     </Card>
@@ -220,6 +240,9 @@ function OrderRow({ o, cash, thumb, onPress }: { o: Order; cash?: Money; thumb?:
 
 const st = StyleSheet.create({
   headBtn: { color: C.wine, fontWeight: '700', fontSize: 15, paddingHorizontal: 4 },
+  driver: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#EEF2F7', borderWidth: 1.5, borderColor: '#EEF2F7' },
+  driverEmpty: { backgroundColor: C.white, borderColor: C.wine, borderStyle: 'dashed' },
+  driverTxt: { fontSize: 13, fontWeight: '800', color: '#2C3E57' },
   badge: { position: 'absolute', top: -6, right: -8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { color: C.white, fontSize: 11, fontWeight: '800' },
   search: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, marginBottom: 12, color: C.ink },

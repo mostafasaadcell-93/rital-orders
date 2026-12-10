@@ -23,6 +23,8 @@ export default function OwnerLayout() {
       <Stack.Screen name="activity" options={{ title: t('Activity') }} />
       <Stack.Screen name="factories" options={{ title: t('Factories') }} />
       <Stack.Screen name="factory/[id]" options={{ title: t('Factory') }} />
+      <Stack.Screen name="drivers" options={{ title: t('Drivers') }} />
+      <Stack.Screen name="driver/[id]" options={{ title: t('Driver') }} />
       <Stack.Screen name="account" options={{ title: t('My account') }} />
       <Stack.Screen name="order/pay/[id]" options={{ title: t('Record payment'), presentation: 'modal' }} />
     </Stack>

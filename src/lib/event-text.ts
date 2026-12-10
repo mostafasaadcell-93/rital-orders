@@ -16,12 +16,14 @@ const BASE: Record<string, { icon: string; label: string }> = {
   item_issue_fixed: { icon: '👍', label: 'Problem marked fixed' },
   note: { icon: '📝', label: 'Note to the owner' },
   delivery_undone: { icon: '↩️', label: 'Delivery undone' },
+  driver_set: { icon: '🚚', label: 'Driver: {0}' },
+  driver_removed: { icon: '🚚', label: 'Driver removed: {0}' },
 };
 
 export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {
   const base = BASE[e.kind] ?? { icon: '•', label: e.kind };
   const product = e.item?.name ? e.item.name.split('\n')[0] : e.kind.startsWith('item_') ? t('a removed product') : null;
-  const label = t(base.label);
+  const label = e.kind.startsWith('driver_') ? t(base.label, [e.note ?? '']) : t(base.label);
   return {
     icon: base.icon,
     label: product ? `${label}: ${product}` : label,

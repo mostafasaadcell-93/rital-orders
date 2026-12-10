@@ -18,6 +18,7 @@ import { titleFromItems } from '@/lib/drafts';
 import { eventText } from '@/lib/event-text';
 import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
+import { DriverLine } from '@/components/DriverPicker';
 
 const confirm = ask;
 
@@ -109,6 +110,9 @@ export default function OwnerOrder() {
       <Stack.Screen options={{ title: order.order_no ?? t('Order') }} />
 
       <LiveStatus order={order} />
+      <Card>
+        <DriverLine order={order} onChanged={reload} />
+      </Card>
       <TeamNotes events={events} />
 
       <View style={[st.actions, { marginBottom: 10 }]}>

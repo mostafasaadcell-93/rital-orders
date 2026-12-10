@@ -50,6 +50,7 @@ function ownerToast(ev: OrderEvent, o: Brief, who: string): Omit<Toast, 'id'> | 
   const progress = t('{0}/{1} received', [items.filter((i) => i.received_at).length, items.length]);
   if (ev.kind === 'item_received') return { icon: '☑️', title: t('{0}: {1} arrived', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress} · ${o.client_name}`, href };
   if (ev.kind === 'item_unreceived') return { icon: '↩️', title: t('{0}: {1} switched OFF', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress}`, href };
+  if (ev.kind === 'driver_set') return { icon: '🚚', title: t('{0}: driver {1}', [o.order_no, ev.note ?? '']), body: `${who} · ${o.client_name}`, href };
   if (ev.kind === 'note') return { icon: '📝', title: t('Note on {0}', [o.order_no]), body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'delivery_undone') return { icon: '↩️', title: t('{0}: delivery undone', [o.order_no]), body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'pending') return { icon: '↩️', title: t('{0} is back to Pending', [o.order_no]), body: t('A product was switched OFF · {0}', [progress]), href };

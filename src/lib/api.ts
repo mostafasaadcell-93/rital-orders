@@ -2,11 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
+import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
 import { t } from './i18n';
 
 const ORDER_SELECT =
   '*, items:order_items(*, factory:factories(name, name_ar), issuer:profiles!order_items_issue_by_fkey(full_name)), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
+
+// owner / employees also get the order's driver (falls back without it until 0011 is run)
+let driversReady = true;
+const managerSelect = () => (driversReady ? `${ORDER_SELECT}, driver:drivers(id, name, phone)` : ORDER_SELECT);
+async function withDriver<T>(run: (sel: string) => PromiseLike<{ data: T; error: { message: string } | null }>) {
+  let r = await run(managerSelect());
+  if (r.error && driversReady && /driver/i.test(r.error.message)) {
+    driversReady = false;
+    r = await run(managerSelect());
+  }
+  return r;
+}
 
 const sortItems = (o: Order): Order => ({
   ...o,
@@ -35,14 +47,11 @@ export async function fetchBranches(): Promise<Branch[]> {
 
 // ---------- orders ----------
 export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(ORDER_SELECT)
-    .eq('branch_id', branchId)
-    .order('created_at', { ascending: false })
-    .limit(300);
+  const { data, error } = await withDriver((sel) =>
+    supabase.from('orders').select(sel).eq('branch_id', branchId).order('created_at', { ascending: false }).limit(300),
+  );
   if (error) throw error;
-  return (data as Order[]).map(sortItems);
+  return (data as unknown as Order[]).map(sortItems);
 }
 
 // Workers: all 3 branches together. Open + in progress, plus recently delivered.
@@ -64,9 +73,61 @@ export async function fetchWorkerOrders(): Promise<Order[]> {
 }
 
 export async function fetchOrder(id: string): Promise<Order | null> {
-  const { data, error } = await supabase.from('orders').select(ORDER_SELECT).eq('id', id).maybeSingle();
+  // workers can't read drivers: the driver simply comes back empty for them
+  const { data, error } = await withDriver((sel) => supabase.from('orders').select(sel).eq('id', id).maybeSingle());
   if (error) throw error;
-  return data ? sortItems(data as Order) : null;
+  return data ? sortItems(data as unknown as Order) : null;
+}
+
+// ---------- drivers ----------
+const DRIVERS_KEY = 'ro.drivers';
+export function cachedDrivers(): Driver[] {
+  try {
+    return JSON.parse(localStorage.getItem(DRIVERS_KEY) ?? '[]') as Driver[];
+  } catch {
+    return [];
+  }
+}
+export async function fetchDrivers(): Promise<Driver[]> {
+  const { data, error } = await supabase.from('drivers').select('*').eq('active', true).order('name');
+  if (error) throw error;
+  localStorage.setItem(DRIVERS_KEY, JSON.stringify(data));
+  return data as Driver[];
+}
+export async function addDriver(name: string, phone: string): Promise<Driver> {
+  const { data, error } = await supabase
+    .from('drivers')
+    .insert({ name: name.trim(), phone: phone.trim() || null })
+    .select('*')
+    .single();
+  if (error) throw error.code === '23505' ? new Error(t('A driver with this name already exists')) : error;
+  return data as Driver;
+}
+export async function updateDriver(id: string, patch: Partial<Pick<Driver, 'name' | 'phone' | 'active'>>) {
+  const { error } = await supabase.from('drivers').update(patch).eq('id', id);
+  if (error) throw error.code === '23505' ? new Error(t('A driver with this name already exists')) : error;
+}
+export async function setOrderDriver(orderId: string, driverId: string | null) {
+  const { error } = await supabase.rpc('set_order_driver', { p_order: orderId, p_driver: driverId });
+  if (error) throw error;
+}
+// every order a driver took (all branches; owner only)
+export async function fetchDriverOrders(driverId: string): Promise<Order[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select(managerSelect())
+    .eq('driver_id', driverId)
+    .order('driver_set_at', { ascending: false, nullsFirst: false })
+    .limit(500);
+  if (error) throw error;
+  return (data as unknown as Order[]).map(sortItems);
+}
+export async function countDriverOrders(): Promise<Record<string, number>> {
+  const { data, error } = await supabase.from('orders').select('driver_id').not('driver_id', 'is', null);
+  if (error) throw error;
+  const m: Record<string, number> = {};
+  for (const r of data as { driver_id: string }[]) m[r.driver_id] = (m[r.driver_id] ?? 0) + 1;
+  return m;
 }
 
 export async function fetchPrivate(id: string): Promise<OrderPrivate | null> {

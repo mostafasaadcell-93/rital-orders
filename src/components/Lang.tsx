@@ -25,7 +25,7 @@ export function LangRoot({ children }: { children: ReactNode }) {
 }
 
 // [ EN | ع ] switch
-export function LangToggle({ light }: { light?: boolean }) {
+export function LangToggle({ light, compact }: { light?: boolean; compact?: boolean }) {
   const lang = useLang();
   const opt = (l: Lang, label: string) => {
     const on = lang === l;
@@ -36,7 +36,7 @@ export function LangToggle({ light }: { light?: boolean }) {
         hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel={l === 'ar' ? 'العربية' : 'English'}
-        style={[st.opt, on && (light ? st.optOnLight : st.optOn)]}>
+        style={[st.opt, compact && st.optCompact, on && (light ? st.optOnLight : st.optOn)]}>
         <Text style={[st.txt, { color: light ? C.white : C.wine }, on && { color: light ? C.wine : C.white }, l === 'ar' && st.ar]}>{label}</Text>
       </Pressable>
     );
@@ -47,6 +47,7 @@ export function LangToggle({ light }: { light?: boolean }) {
 const st = StyleSheet.create({
   wrap: { flexDirection: 'row', borderWidth: 1.5, borderColor: C.wine, borderRadius: 999, padding: 2, alignSelf: 'center' },
   opt: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999, minWidth: 38, alignItems: 'center' },
+  optCompact: { paddingHorizontal: 7, minWidth: 30 },
   optOn: { backgroundColor: C.wine },
   optOnLight: { backgroundColor: C.white },
   txt: { fontWeight: '800', fontSize: 13 },

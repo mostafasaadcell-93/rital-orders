@@ -57,6 +57,9 @@ export type Order = {
   items?: OrderItem[];
   taker?: { full_name: string } | null;
   branch?: Pick<Branch, 'name' | 'phone' | 'brand'> | null;
+  driver_id?: string | null;
+  driver_set_at?: string | null;
+  driver?: { id: string; name: string; phone: string | null } | null;
 };
 
 // owner-only data (prices + client contact)
@@ -137,6 +140,8 @@ export type DraftOrder = {
 };
 
 // ---------- factories ----------
+export type Driver = { id: string; name: string; phone: string | null; active: boolean; created_at: string };
+
 export type Factory = { id: string; name: string; name_ar: string | null; phone: string | null; sort: number; active: boolean };
 
 // "Mohamad Assaf · محمد عساف"
