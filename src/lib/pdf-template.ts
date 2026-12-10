@@ -192,8 +192,11 @@ export function orderSheetHtml(
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
   td.n { width: 22px; color: var(--muted); }
-  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .pics img { width: 232px; height: 174px; object-fit: cover; border-radius: 6px; background: var(--soft); display: block; }
+  /* 2 photos per row, sized from the column (not fixed pixels) so they never stack, whatever the paper or phone */
+  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; width: 100%; break-inside: avoid; page-break-inside: avoid; }
+  .pics img { width: calc(50% - 4px); max-width: 250px; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px;
+              background: var(--soft); display: block; break-inside: avoid; }
+  td.it { width: 100%; }
   td.it b, .det { unicode-bidi: plaintext; text-align: left; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
   table.items th:first-child, table.items td:first-child { padding-left: 10px; }
