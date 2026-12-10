@@ -42,10 +42,15 @@ export function TrackedItems({
   onChanged,
 }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [reporting, setReporting] = useState<OrderItem | null>(null);
+  // switchOff: the order was delivered and this product broke -> report it, then switch it OFF
+  const [reporting, setReporting] = useState<{ item: OrderItem; switchOff: boolean } | null>(null);
   const locked = status === "delivered";
 
   async function toggle(it: OrderItem, on: boolean) {
+    if (!on && status === "delivered") {
+      setReporting({ item: it, switchOff: true }); // asks what happened first
+      return;
+    }
     if (
       !on &&
       !(await ask(
@@ -108,14 +113,15 @@ export function TrackedItems({
             locked={locked}
             busy={busyId === it.id}
             onToggle={(on) => toggle(it, on)}
-            onReport={() => setReporting(it)}
+            onReport={() => setReporting({ item: it, switchOff: false })}
             onClear={() => clear(it)}
           />
         )}
       />
       {reporting ? (
         <ReportModal
-          item={reporting}
+          item={reporting.item}
+          switchOff={reporting.switchOff}
           onClose={() => setReporting(null)}
           onSent={async () => {
             setReporting(null);
@@ -149,7 +155,7 @@ function ItemTracking({
     <View style={{ marginTop: 10, gap: 8 }}>
       {mode === "worker" ? (
         <Pressable
-          disabled={locked || busy}
+          disabled={(locked && !on) || busy}
           onPress={() => onToggle(!on)}
           style={({ pressed }) => [
             st.switchRow,
@@ -179,7 +185,7 @@ function ItemTracking({
           <View style={{ direction: "ltr" }}>
             <Switch
               value={on}
-              disabled={locked || busy}
+              disabled={(locked && !on) || busy}
               onValueChange={onToggle}
               trackColor={{ false: "#D6CFCD", true: "#7CCB98" }}
               thumbColor={on ? GREEN : "#FFFFFF"}
@@ -214,7 +220,7 @@ function ItemTracking({
         </View>
       ) : null}
 
-      {mode === "worker" && !locked ? (
+      {mode === "worker" ? (
         <Pressable
           onPress={onReport}
           hitSlop={8}
@@ -233,10 +239,12 @@ function ItemTracking({
 
 function ReportModal({
   item,
+  switchOff,
   onClose,
   onSent,
 }: {
   item: OrderItem;
+  switchOff: boolean;
   onClose: () => void;
   onSent: () => void;
 }) {
@@ -251,6 +259,7 @@ function ReportModal({
     setBusy(true);
     try {
       await reportItemIssue(item.id, msg);
+      if (switchOff) await setItemReceived(item.id, false); // delivered order goes back to Pending
       onSent();
     } catch (e) {
       say(t("Could not send"), friendlyError(e));
@@ -273,7 +282,9 @@ function ReportModal({
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={{ padding: 16, flex: 1 }}>
-            <Text style={st.mTitle}>{t("⚠️ Report a problem")}</Text>
+            <Text style={st.mTitle}>
+              {switchOff ? t("↩️ What happened to it?") : t("⚠️ Report a problem")}
+            </Text>
             <Text style={st.mSub}>
               {item.name.split("\n")[0]}
               {item.factory
@@ -283,7 +294,11 @@ function ReportModal({
                   ])
                 : ""}
             </Text>
-            <Text style={st.mHint}>{t("The owner sees it right away.")}</Text>
+            <Text style={st.mHint}>
+              {switchOff
+                ? t("The product switches OFF and the order goes back to Pending. The owner sees it right away.")
+                : t("The owner sees it right away.")}
+            </Text>
             <Field
               label={t("What is wrong?")}
               value={msg}

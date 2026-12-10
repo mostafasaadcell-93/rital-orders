@@ -5,7 +5,7 @@ import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchWorkerOrders, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { dayOnly, when } from '@/lib/format';
+import { dayLabel, dayOnly, when } from '@/lib/format';
 import { C } from '@/lib/theme';
 import type { Order } from '@/lib/types';
 import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
@@ -36,6 +36,22 @@ export default function Jobs() {
     };
   }, [orders, branch]);
   const shown = lists[tab];
+  // History: grouped by delivery day, newest first
+  type Row = Order | { header: string; n: number };
+  const rows = useMemo<Row[]>(() => {
+    if (tab !== 'done') return shown;
+    const out: Row[] = [];
+    let last = '';
+    for (const o of shown) {
+      const day = dayLabel(o.delivered_at);
+      if (day !== last) {
+        out.push({ header: day, n: shown.filter((x) => dayLabel(x.delivered_at) === day).length });
+        last = day;
+      }
+      out.push(o);
+    }
+    return out;
+  }, [shown, tab]);
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
 
@@ -55,8 +71,8 @@ export default function Jobs() {
         }}
       />
       <FlatList
-        data={shown}
-        keyExtractor={(o) => o.id}
+        data={rows}
+        keyExtractor={(o) => ('header' in o ? `h-${o.header}` : o.id)}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
@@ -69,7 +85,7 @@ export default function Jobs() {
               options={[
                 { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
                 { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
-                { value: 'done', label: t('✅ Delivered') },
+                { value: 'done', label: t('📜 History') },
               ]}
             />
             {branches.length ? (
@@ -85,13 +101,21 @@ export default function Jobs() {
           live.data ? (
             <Empty
               title={tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
-              text={tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : undefined}
+              text={tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
             />
           ) : live.error ? undefined : (
             <Loading />
           )
         }
-        renderItem={({ item: o }) => {
+        renderItem={({ item: row }) => {
+          if ('header' in row)
+            return (
+              <View style={st.dayRow}>
+                <Text style={st.day}>📅 {row.header}</Text>
+                <Text style={st.dayN}>{tn(row.n, '1 order', '{0} orders')}</Text>
+              </View>
+            );
+          const o = row;
           const a = nextAction(o);
           const rc = receivedCount(o);
           const first = o.items?.[0]?.photos[0];
@@ -145,4 +169,7 @@ const st = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 4 },
   client: { fontSize: 14, color: C.muted, marginTop: 2 },
   meta: { fontSize: 12, color: C.muted, marginTop: 6 },
+  dayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, marginBottom: 8 },
+  day: { fontSize: 15, fontWeight: '800', color: C.ink },
+  dayN: { fontSize: 13, color: C.muted, fontWeight: '600' },
 });

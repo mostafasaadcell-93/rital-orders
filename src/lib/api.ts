@@ -47,7 +47,7 @@ export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
 
 // Workers: all 3 branches together. Open + in progress, plus recently delivered.
 export async function fetchWorkerOrders(): Promise<Order[]> {
-  const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+  const since = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString(); // worker's History: last 3 months
   const [active, done] = await Promise.all([
     supabase.from('orders').select(ORDER_SELECT).neq('status', 'delivered').order('created_at', { ascending: true }),
     supabase
@@ -56,7 +56,7 @@ export async function fetchWorkerOrders(): Promise<Order[]> {
       .eq('status', 'delivered')
       .gte('delivered_at', since)
       .order('delivered_at', { ascending: false })
-      .limit(100),
+      .limit(300),
   ]);
   if (active.error) throw active.error;
   if (done.error) throw done.error;
@@ -112,6 +112,16 @@ export async function reportItemIssue(itemId: string, message: string) {
 }
 export async function clearItemIssue(itemId: string) {
   const { error } = await supabase.rpc('clear_item_issue', { p_item: itemId });
+  if (error) throw error;
+}
+// truck came back / client refused: Delivered -> In Stock (reason required)
+export async function undoDelivery(orderId: string, reason: string) {
+  const { error } = await supabase.rpc('undo_delivery', { p_order: orderId, p_msg: reason });
+  if (error) throw error;
+}
+// a note to the owner about the whole order (never printed for the client)
+export async function addOrderNote(orderId: string, message: string) {
+  const { error } = await supabase.rpc('add_order_note', { p_order: orderId, p_msg: message });
   if (error) throw error;
 }
 export async function markDelivered(id: string) {
@@ -264,7 +274,7 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
 }
 
 // ---------- activity (owner) ----------
-export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue'];
+export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending'];
 
 export async function fetchActivity(limit = 120): Promise<ActivityItem[]> {
   const { data, error } = await supabase

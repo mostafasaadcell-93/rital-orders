@@ -109,6 +109,7 @@ export default function OwnerOrder() {
       <Stack.Screen options={{ title: order.order_no ?? t('Order') }} />
 
       <LiveStatus order={order} />
+      <TeamNotes events={events} />
 
       <View style={[st.actions, { marginBottom: 10 }]}>
         <Btn title={t('📄 PDF client')} style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
@@ -263,6 +264,28 @@ function LiveStatus({ order }: { order: Order }) {
   );
 }
 
+// the worker's notes (and delivery undos) for this order, newest first. Never on the client PDF.
+function TeamNotes({ events }: { events: OrderEvent[] }) {
+  const notes = events.filter((e) => e.kind === 'note' || e.kind === 'delivery_undone').reverse();
+  if (!notes.length) return null;
+  return (
+    <Card style={{ backgroundColor: '#FFF8E8', borderColor: '#F0DDB0' }}>
+      <Text style={st.notesTitle}>{t('📝 Notes from the team ({0})', [notes.length])}</Text>
+      {notes.map((n) => (
+        <View key={n.id} style={st.noteRow}>
+          <Text style={st.noteText}>
+            {n.kind === 'delivery_undone' ? `↩️ ${t('Delivery undone')}: ` : ''}
+            {n.note}
+          </Text>
+          <Text style={st.muted}>
+            {n.who?.full_name ?? '—'} · {when(n.at)}
+          </Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 function Timeline({ events }: { events: OrderEvent[] }) {
   if (!events.length) return <Text style={st.muted}>{t('No history yet.')}</Text>;
   return (
@@ -310,6 +333,9 @@ const st = StyleSheet.create({
   ev: { paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: C.stone },
   evText: { fontSize: 14, color: C.ink, fontWeight: '600' },
   evNote: { fontSize: 14, color: C.danger, marginTop: 2 },
+  notesTitle: { fontSize: 16, fontWeight: '800', color: C.ink, marginBottom: 4 },
+  noteRow: { borderTopWidth: 1, borderTopColor: '#F0DDB0', paddingTop: 8, marginTop: 8 },
+  noteText: { fontSize: 15, color: C.ink, lineHeight: 21 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   rowK: { fontSize: 15, color: C.muted },
   rowV: { fontSize: 15, color: C.ink, fontWeight: '600' },

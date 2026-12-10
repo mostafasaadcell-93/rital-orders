@@ -32,6 +32,19 @@ export function when(iso: string | null | undefined): string {
   return `${shortDate(d)}${comma} ${time12(d)}`;
 }
 
+// "Today" / "Yesterday" / "9 Dec 2026" (History headers)
+export function dayLabel(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const now = new Date();
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  const ar = getLang() === 'ar';
+  if (d.toDateString() === now.toDateString()) return ar ? 'اليوم' : 'Today';
+  if (d.toDateString() === y.toDateString()) return ar ? 'أمس' : 'Yesterday';
+  return shortDate(d);
+}
+
 export function dayOnly(isoDate: string | null | undefined, lang: Lang = getLang()): string {
   if (!isoDate) return '';
   const [y, m, d] = isoDate.split('-').map(Number);

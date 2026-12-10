@@ -14,6 +14,8 @@ const BASE: Record<string, { icon: string; label: string }> = {
   item_unreceived: { icon: '↩️', label: 'Product switched back OFF' },
   item_issue: { icon: '⚠️', label: 'Problem reported' },
   item_issue_fixed: { icon: '👍', label: 'Problem marked fixed' },
+  note: { icon: '📝', label: 'Note to the owner' },
+  delivery_undone: { icon: '↩️', label: 'Delivery undone' },
 };
 
 export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {
@@ -23,6 +25,6 @@ export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {
   return {
     icon: base.icon,
     label: product ? `${label}: ${product}` : label,
-    note: e.kind === 'item_issue' && e.note ? e.note : null, // the worker's message
+    note: (e.kind === 'item_issue' || e.kind === 'note' || e.kind === 'delivery_undone') && e.note ? e.note : null, // the worker's message
   };
 }

@@ -47,8 +47,8 @@ select '3 off -> back to pending' as t, status, received_at is null as cleared f
 select '3 on again' as t, status from set_item_received('33333333-3333-3333-3333-333333333333', true);
 select 'delivered' as t, status from mark_delivered('11111111-1111-1111-1111-111111111111');
 do $$ begin
-  begin perform set_item_received('33333333-3333-3333-3333-333333333331', false); raise exception 'FAIL: switched after delivery';
-  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: no switching after delivery'; end;
+  begin perform set_item_received('33333333-3333-3333-3333-333333333331', true); raise exception 'FAIL: switched ON after delivery';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: no switching ON after delivery'; end;
   begin perform report_item_issue('33333333-3333-3333-3333-333333333331', '   '); raise exception 'FAIL: empty report';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: empty report refused'; end;
 end $$;
