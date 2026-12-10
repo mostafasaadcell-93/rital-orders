@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { Banner, Btn, Field } from '@/components/ui';
 import { expectRole, useAuth } from '@/lib/auth';
@@ -17,6 +17,11 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { loginRefused, clearLoginRefused } = useAuth();
+  // a refusal belongs to the page it happened on: clear it when this page opens or closes
+  useEffect(() => {
+    clearLoginRefused();
+    return clearLoginRefused;
+  }, [clearLoginRefused, role]);
 
   async function submit() {
     setErr(null);
