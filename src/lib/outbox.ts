@@ -3,7 +3,7 @@
 // (photos first, then the order) whenever there is internet. Nothing is lost if
 // the wifi cuts in the middle: each finished step is remembered.
 import { useEffect, useState } from 'react';
-import { deleteLocalPhoto, uploadLocalPhoto, BUCKET } from './photos';
+import { deleteLocalPhoto, PhotoMissing, uploadLocalPhoto, BUCKET } from './photos';
 import { supabase } from './supabase';
 import { num } from './format';
 import type { DraftOrder } from './types';
@@ -78,15 +78,21 @@ export function syncOutbox(): Promise<void> {
   return running;
 }
 
+// "no internet" kind of error (vs. a real problem like a permission refused)
+export function isNetworkMessage(msg: string | undefined): boolean {
+  return !msg || /fetch|network|load failed|timed? ?out|offline|connection|aborted/i.test(msg);
+}
+
 async function runSync() {
   for (const job of read()) {
     try {
       await syncOne(job.draft.id);
       write(read().filter((j) => j.draft.id !== job.draft.id));
     } catch (e) {
-      updateJob(job.draft.id, (j) => ({ ...j, lastError: (e as Error)?.message ?? String(e) }));
-      // probably offline: stop and try again later
-      break;
+      const msg = (e as Error)?.message ?? String(e);
+      updateJob(job.draft.id, (j) => ({ ...j, lastError: msg }));
+      // offline: stop and try again later. Any other problem: don't let this order block the others.
+      if (isNetworkMessage(msg)) break;
     }
   }
 }
@@ -99,7 +105,21 @@ async function syncOne(orderId: string) {
     for (let i = 0; i < item.photos.length; i++) {
       const p = item.photos[i];
       if (p.path || !p.localUri) continue;
-      const path = await uploadLocalPhoto(p.localUri, orderId);
+      let path: string;
+      try {
+        path = await uploadLocalPhoto(p.localUri, orderId);
+      } catch (e) {
+        if (!(e instanceof PhotoMissing)) throw e;
+        // this photo is gone from the phone: drop it so the order itself still uploads
+        updateJob(orderId, (j) => ({
+          ...j,
+          draft: {
+            ...j.draft,
+            items: j.draft.items.map((it) => (it.id !== item.id ? it : { ...it, photos: it.photos.filter((_, k) => k !== i) })),
+          },
+        }));
+        return syncOne(orderId); // start again with the updated list
+      }
       updateJob(orderId, (j) => ({
         ...j,
         draft: {

@@ -5,7 +5,8 @@ import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePh
 import { cachedBranches, fetchBranchMoney, fetchBranchOrders, useLive, type Money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, when } from '@/lib/format';
-import { useOutbox } from '@/lib/outbox';
+import { isNetworkMessage, syncOutbox, useOutbox } from '@/lib/outbox';
+import { friendlyError } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
 import type { Order, OrderStatus } from '@/lib/types';
@@ -117,10 +118,14 @@ export default function Orders() {
             {live.error && !live.data ? <Banner tone="warn" text={t('No internet: showing what is saved on this phone.')} /> : null}
             {waiting.map((j) => (
               <Card key={j.draft.id} style={st.waiting} onPress={() => router.push(`/order/edit/${j.draft.id}`)}>
-                <Text style={st.waitTitle}>{t('⏳ Waiting for internet')}</Text>
+                <Text style={st.waitTitle}>{isNetworkMessage(j.lastError) ? t('⏳ Waiting for internet') : t('⚠️ Not uploaded yet')}</Text>
                 <Text style={st.client}>{j.draft.client_name || t('No name')}</Text>
                 <Text style={st.title}>{titleFromItems(j.draft.items)}</Text>
                 <Text style={st.meta}>{t('Saved on this phone {0} · uploads by itself', [when(j.savedAt)])}</Text>
+                {!isNetworkMessage(j.lastError) ? (
+                  <Text style={[st.meta, { color: C.danger }]}>{friendlyError({ message: j.lastError })}</Text>
+                ) : null}
+                <Btn title={t('🔄 Try again now')} kind="soft" style={{ marginTop: 10 }} onPress={() => void syncOutbox().then(() => live.reload())} />
               </Card>
             ))}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />

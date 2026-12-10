@@ -75,7 +75,7 @@ export default function OwnerOrder() {
           <Text style={st.title}>{titleFromItems(d.items)}</Text>
           <Text style={st.muted}>{tn(d.items.length, '1 item', '{0} items')}</Text>
         </Card>
-        {waitingJob.lastError ? <Text style={[st.muted, { marginBottom: 12 }]}>{t('Last try: {0}', [waitingJob.lastError])}</Text> : null}
+        {waitingJob.lastError ? <Text style={[st.muted, { marginBottom: 12 }]}>{t('Last try: {0}', [friendlyError({ message: waitingJob.lastError })])}</Text> : null}
         <View style={{ gap: 10 }}>
           <Btn title={t('Edit')} kind="ghost" onPress={() => router.push(`/order/edit/${id}`)} />
           <Btn

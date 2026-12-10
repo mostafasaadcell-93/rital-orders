@@ -19,8 +19,12 @@ function pendingDir(): Directory {
 async function prepare(uri: string): Promise<string> {
   const ctx = ImageManipulator.manipulate(uri, { maxWidth: 1280 });
   const img = await ctx.renderAsync();
+  if (Platform.OS === 'web') {
+    // web app: keep the photo itself (not a temporary blob link that dies when the app closes)
+    const saved = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.72, base64: true });
+    return saved.base64 ? `data:image/jpeg;base64,${saved.base64}` : saved.uri;
+  }
   const saved = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.72 });
-  if (Platform.OS === 'web') return saved.uri;
   const dest = new File(pendingDir(), `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`);
   await new File(saved.uri).copy(dest);
   return dest.uri;
@@ -49,10 +53,23 @@ export async function pickPhotos(source: 'camera' | 'library'): Promise<string[]
   return out;
 }
 
+// The photo on the phone can no longer be read (e.g. an old temporary link): it is skipped, the order still uploads.
+export class PhotoMissing extends Error {}
+
+async function readLocal(localUri: string): Promise<Blob | ArrayBuffer> {
+  try {
+    if (Platform.OS === 'web') return await (await fetch(localUri)).blob();
+    return await new File(localUri).arrayBuffer();
+  } catch {
+    throw new PhotoMissing('photo missing');
+  }
+}
+
 export async function uploadLocalPhoto(localUri: string, orderId: string): Promise<string> {
   const path = `${orderId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
-  const body = Platform.OS === 'web' ? await (await fetch(localUri)).blob() : await new File(localUri).arrayBuffer();
-  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+  const body = await readLocal(localUri);
+  // a plain new file (not "replace"): employees may only add photos, the order does not exist yet at this point
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   return path;
 }

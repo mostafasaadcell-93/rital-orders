@@ -1,6 +1,8 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "⚠️ Not uploaded yet": "⚠️ لم تُرفع بعد",
+  "🔄 Try again now": "🔄 حاول الآن",
   "1 order": "طلبية واحدة",
   "{0} orders": "{0} طلبيات",
   "A product was switched OFF · {0}": "أُلغي استلام منتج · {0}",
