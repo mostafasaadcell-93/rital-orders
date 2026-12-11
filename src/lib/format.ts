@@ -5,6 +5,19 @@ import { getLang, type Lang } from './i18n';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const month = (i: number, lang: Lang) => (lang === 'ar' ? MONTHS_AR : MONTHS)[i];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS_AR = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAYS_LONG_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+// calendar words: "December 2026", "Mon", "Friday 18 Dec 2026"
+export const monthYear = (y: number, m: number, lang: Lang = getLang()) => `${(lang === 'ar' ? MONTHS_AR : MONTHS_LONG)[m]} ${y}`;
+export const weekdayShort = (d: number, lang: Lang = getLang()) => (lang === 'ar' ? DAYS_AR : DAYS)[d];
+export function longDay(isoDate: string, lang: Lang = getLang()): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).getDay();
+  return `${(lang === 'ar' ? DAYS_LONG_AR : DAYS_LONG)[wd]} ${d} ${month(m - 1, lang)} ${y}`;
+}
 
 export function time12(d: Date, lang: Lang = getLang()): string {
   let h = d.getHours();

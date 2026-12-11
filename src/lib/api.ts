@@ -54,6 +54,27 @@ export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
   return (data as unknown as Order[]).map(sortItems);
 }
 
+// 📅 Delivery calendar: orders to deliver between two days (YYYY-MM-DD), plus the late ones
+// (date passed, not delivered yet). Employees only get their branch (the database decides).
+export async function fetchDeliveries(from: string, to: string): Promise<{ inRange: Order[]; late: Order[] }> {
+  const today = localDay(new Date());
+  const [a, b] = await Promise.all([
+    withDriver((sel) =>
+      supabase.from('orders').select(sel).gte('delivery_date', from).lte('delivery_date', to).order('delivery_date').limit(1000),
+    ),
+    withDriver((sel) =>
+      supabase.from('orders').select(sel).lt('delivery_date', today).neq('status', 'delivered').order('delivery_date').limit(300),
+    ),
+  ]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  return { inRange: (a.data as unknown as Order[]).map(sortItems), late: (b.data as unknown as Order[]).map(sortItems) };
+}
+// the phone's own calendar day as YYYY-MM-DD (not UTC: 1 AM in Beirut is still "today")
+export function localDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 // Workers: all 3 branches together. Open + in progress, plus recently delivered.
 // ---------- search (0017): ids of every order that matches, phone included (matched in the database) ----------
 // [] before 0017 is run or offline: the search inside the app still works

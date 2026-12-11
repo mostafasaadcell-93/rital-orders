@@ -4,7 +4,7 @@
 //   Rital Damour   -> Maison du Rital (walnut + gold + beige, serif, MR monogram)
 //   Zaatar Beirut  -> Gallery Zaatar  (red + black on white, geometric sans)
 import { GALLERY_ZAATAR_LOGO_SVG, MAISON_DU_RITAL_LOGO } from './brand-assets';
-import { dayOnly, money, shortDate, totals } from './format';
+import { money, shortDate, totals } from './format';
 import type { Order, OrderPrivate } from './types';
 
 export const RITAL_LOGO_SVG = `<svg viewBox="0 0 96 32" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="15" fill="#8C1C21"/><g fill="#fff"><rect x="7" y="11" width="18" height="3" rx="1"/><rect x="9" y="14" width="2.2" height="9"/><rect x="20.8" y="14" width="2.2" height="9"/><rect x="9" y="18" width="14" height="1.6"/></g><circle cx="48" cy="16" r="15" fill="#7B7777"/><g fill="#fff"><rect x="41" y="8.5" width="14" height="9" rx="2"/><rect x="37.5" y="13.5" width="4.5" height="9" rx="1.5"/><rect x="54" y="13.5" width="4.5" height="9" rx="1.5"/><rect x="41" y="17" width="14" height="4.5" rx="1"/><rect x="39" y="22.5" width="1.6" height="2.5"/><rect x="55.4" y="22.5" width="1.6" height="2.5"/></g><circle cx="80" cy="16" r="15" fill="#8C1C21"/><g fill="none" stroke="#fff" stroke-width="1.6"><rect x="72.5" y="8" width="15" height="15" rx="1.2"/><path d="M72.5 13h15M72.5 18h15"/></g><g fill="#fff"><rect x="79" y="10" width="2" height="1.2" rx=".6"/><rect x="79" y="15" width="2" height="1.2" rx=".6"/><rect x="79" y="20" width="2" height="1.2" rx=".6"/><rect x="73.5" y="23" width="1.6" height="2.5"/><rect x="84.9" y="23" width="1.6" height="2.5"/></g></svg>`;
@@ -14,7 +14,8 @@ const esc = (s: unknown) =>
 // same, but Enter (new line) typed in the app stays a new line on the PDF
 const escLines = (s: unknown) => esc(String(s ?? '').trim()).replace(/\r?\n/g, '<br>');
 
-type HeadCtx = { no: string; date: string; delivery: string; branch: string; title: string };
+// no delivery date on any PDF (client or factory): it's for the team only (📅 Delivery calendar)
+type HeadCtx = { no: string; date: string; branch: string; title: string };
 type Theme = {
   brand: string;
   footer: string[]; // extra footer bits (handle, slogan)
@@ -26,7 +27,7 @@ const docBlock = (c: HeadCtx) => `
   <div class="doc">
     <h1>${c.title}</h1>
     <div class="no">${esc(c.no)}</div>
-    <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
+    <div class="meta">Date: ${c.date}</div>
   </div>`;
 
 export const THEMES: Record<string, Theme> = {
@@ -64,7 +65,7 @@ export const THEMES: Record<string, Theme> = {
           <div class="kicker">${esc(c.branch)}</div>
           <h1>${c.title}</h1>
           <div class="no">${esc(c.no)}</div>
-          <div class="meta">${c.date}${c.delivery ? `<br>Delivery ${c.delivery}` : ''}</div>
+          <div class="meta">${c.date}</div>
         </div>
       </div>
       <div class="orn"><span></span><i>◆</i><span></span></div>`,
@@ -103,7 +104,7 @@ export const THEMES: Record<string, Theme> = {
         <div class="doc">
           <h1>${c.title.toUpperCase()}</h1>
           <div class="no">${esc(c.no)}</div>
-          <div class="meta">Date: ${c.date}${c.delivery ? `<br>Delivery: ${c.delivery}` : ''}</div>
+          <div class="meta">Date: ${c.date}</div>
         </div>
       </div>`,
     css: `
@@ -217,7 +218,6 @@ export function orderSheetHtml(
   ${theme.head({
     no: order.order_no ?? 'Not synced yet',
     date: shortDate(new Date(order.created_at), 'en'),
-    delivery: order.delivery_date ? dayOnly(order.delivery_date, 'en') : '',
     branch: order.branch?.name ?? '',
     title: fac ? 'Factory order' : 'Order',
   })}

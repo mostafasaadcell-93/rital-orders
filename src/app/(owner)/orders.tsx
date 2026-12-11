@@ -77,6 +77,12 @@ export default function Orders() {
       <Stack.Screen
         options={{
           title: branch?.name ? t(branch.name) : t('Orders'),
+          // smaller title so the 📅 🏭 🚚 🔔 👥 icons fit on narrow iPhones
+          headerTitle: () => (
+            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '800', color: C.ink, maxWidth: 130 }}>
+              {branch?.name ? t(branch.name) : t('Orders')}
+            </Text>
+          ),
           headerLeft: () =>
             isEmployee ? null : (
               <Pressable onPress={() => router.replace('/branches')} hitSlop={10}>
@@ -84,8 +90,11 @@ export default function Orders() {
               </Pressable>
             ),
           headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginHorizontal: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginHorizontal: 2 }}>
               <LangToggle compact />
+              <Pressable onPress={() => router.push(`/calendar?branch=${branchId ?? ''}`)} hitSlop={10} accessibilityLabel={t('📅 Deliveries')}>
+                <Text style={st.headBtn}>📅</Text>
+              </Pressable>
               <Pressable onPress={() => router.push('/factories')} hitSlop={10}>
                 <Text style={st.headBtn}>🏭</Text>
               </Pressable>
@@ -253,7 +262,7 @@ function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Mone
 }
 
 const st = StyleSheet.create({
-  headBtn: { color: C.wine, fontWeight: '700', fontSize: 15, paddingHorizontal: 4 },
+  headBtn: { color: C.wine, fontWeight: '700', fontSize: 15, paddingHorizontal: 3 },
   driver: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#EEF2F7', borderWidth: 1.5, borderColor: '#EEF2F7' },
   driverEmpty: { backgroundColor: C.white, borderColor: C.wine, borderStyle: 'dashed' },
   driverTxt: { fontSize: 13, fontWeight: '800', color: '#2C3E57' },
