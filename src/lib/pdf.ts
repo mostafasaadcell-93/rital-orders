@@ -50,13 +50,16 @@ function pdfName(order: Order, _opts: SheetOptions): string {
 }
 
 // Web app only: a top bar to go back to the app (the PDF page has no browser buttons on the
-// iPhone home-screen app) + print again. Android also gets "📤 WhatsApp": the PDF file is made
+// iPhone home-screen app) + print again. Phones (Android + iPhone/iPad) also get "📤 WhatsApp": the PDF file is made
 // right on the phone and handed to the share sheet (no saving / printing first).
 // Hidden on the printed page.
-// Android: the PDF maker (html2pdf, in /public/vendor) goes INSIDE the PDF page, so the page needs no network
+// phones (Android, iPhone, iPad, which says "Macintosh" but has a touch screen)
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+// phones: the PDF maker (html2pdf, in /public/vendor) goes INSIDE the PDF page, so the page needs no network
 let pdfLib: Promise<string | null> | null = null;
 function androidPdfLib(): Promise<string | null> {
-  if (Platform.OS !== 'web' || !/Android/i.test(navigator.userAgent)) return Promise.resolve(null);
+  if (Platform.OS !== 'web' || !isPhone()) return Promise.resolve(null);
   pdfLib ??= fetch('/vendor/html2pdf.bundle.min.js')
     .then((r) => (r.ok ? r.text() : null))
     .then((js) => (js ? js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') : null))
@@ -113,12 +116,12 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
     setTimeout(function () { if (history.length > 1) history.back(); else location.href = ${JSON.stringify(appUrl)}; }, 300);
   }
 
-  // ---- 📤 WhatsApp (Android only) ----
+  // ---- 📤 WhatsApp (Android + iPhone) ----
   var NAME = ${JSON.stringify(fileName)}, L = ${JSON.stringify(L)}, LIB = ${JSON.stringify(lib)};
   var pdfFile = null, making = null;
   function canShareFiles() {
     try {
-      return /Android/i.test(navigator.userAgent) && !!navigator.share && !!navigator.canShare &&
+      return (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !!navigator.share && !!navigator.canShare &&
         navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] });
     } catch (e) { return false; }
   }
@@ -133,14 +136,17 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
     if (making) return making;
     making = loadLib().then(function () {
       document.documentElement.classList.add('pdfgen');
+      var el = document.querySelector('.sheet');
+      // iPhone draws nothing on a canvas over ~16M pixels: long orders get a slightly lower sharpness
+      var scale = Math.max(1, Math.min(2, Math.sqrt(12e6 / Math.max(1, el.offsetWidth * el.scrollHeight))));
       return window.html2pdf().set({
         margin: 0,
         filename: NAME + '.pdf',
         image: { type: 'jpeg', quality: 0.92 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        html2canvas: { scale: scale, useCORS: true, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
         pagebreak: { mode: ['css'], avoid: ['.keep', 'tr'] }
-      }).from(document.querySelector('.sheet')).outputPdf('blob');
+      }).from(el).outputPdf('blob');
     }).then(function (blob) {
       document.documentElement.classList.remove('pdfgen');
       pdfFile = new File([blob], NAME + '.pdf', { type: 'application/pdf' });
@@ -154,7 +160,7 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
     return making;
   }
   function sharePdf() {
-    if (!pdfFile) { // not ready yet: finish it, then one more tap sends it (Android wants a fresh tap to share)
+    if (!pdfFile) { // not ready yet: finish it, then one more tap sends it (phones want a fresh tap to share)
       waBtn(L.preparing, true);
       makePdf().catch(function () { alert(L.failed); });
       return;
@@ -189,8 +195,8 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
     w.document.write(titled.replace('<body>', () => '<body>' + webBar(window.location.href, name, lib))); // a function: the library is full of $ signs
     w.document.close();
     w.document.title = name;
-    // Android: no print dialog on top (it would hide the 📤 WhatsApp button); everyone else: print right away
-    if (!/Android/i.test(navigator.userAgent)) setTimeout(() => w.print(), 400);
+    // phones: no print dialog on top (it would hide the 📤 WhatsApp button); computers: print right away
+    if (!lib) setTimeout(() => w.print(), 400);
     return;
   }
   const { uri: tmp } = await Print.printToFileAsync({ html, width: 595, height: 842 });
