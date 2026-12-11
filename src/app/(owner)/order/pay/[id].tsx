@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { EditAccessCard, useEditState } from '@/components/EditAccess';
 import { Banner, Btn, Card, Chips, Field, Loading } from '@/components/ui';
 import { addPayment, computeMoney, fetchOrder, fetchPayments, fetchPrivate } from '@/lib/api';
 import { money, num } from '@/lib/format';
@@ -22,6 +23,7 @@ export default function RecordPayment() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const edit = useEditState(id);
 
   useEffect(() => {
     Promise.all([fetchOrder(id), fetchPrivate(id), fetchPayments(id)])
@@ -54,7 +56,15 @@ export default function RecordPayment() {
   }
 
   if (err) return <Banner tone="error" text={err} />;
-  if (!order || !m) return <Loading />;
+  if (!order || !m || edit.loading) return <Loading />;
+  // employees: payments are money -> only with access (the database checks it too)
+  if (edit.level !== 'all')
+    return (
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Banner tone="warn" text={t('🔒 Recording a payment needs access from the owner.')} />
+        <EditAccessCard edit={edit} />
+      </ScrollView>
+    );
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

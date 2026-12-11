@@ -20,6 +20,7 @@ import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { DriverLine } from '@/components/DriverPicker';
 import { DriverReports } from '@/components/DriverReport';
+import { AccessRequests, EditAccessCard, useEditState } from '@/components/EditAccess';
 import { waNumber } from '@/lib/phone';
 import { ownerLike } from '@/lib/types';
 
@@ -36,6 +37,7 @@ export default function OwnerOrder() {
     return { order, priv, events, payments };
   }, [id]);
   const live = useLive(load, [id], `order-${id}`);
+  const edit = useEditState(id); // employees: own orders only, 30 minutes, money locked (owner: everything)
   const [busy, setBusy] = useState<string | null>(null);
   const [factoryOpen, setFactoryOpen] = useState(false);
   const reload = live.reload;
@@ -113,6 +115,8 @@ export default function OwnerOrder() {
       <Stack.Screen options={{ title: order.order_no ?? t('Order') }} />
 
       <LiveStatus order={order} />
+      <AccessRequests orderId={order.id} />
+      <EditAccessCard edit={edit} />
       <Card>
         <DriverLine order={order} onChanged={reload} />
         <DriverReports orderId={order.id} />
@@ -123,9 +127,11 @@ export default function OwnerOrder() {
         <Btn title={t('📄 PDF client')} style={{ flex: 1 }} busy={busy === 'pdf'} onPress={() => run('pdf', () => shareOrderPdf(order, priv, payments))} />
         <Btn title={t('🏭 PDF factory')} kind="soft" style={{ flex: 1 }} onPress={() => setFactoryOpen(true)} />
       </View>
-      <View style={st.actions}>
-        <Btn title={t('✏️ Edit order')} kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
-      </View>
+      {edit.level !== 'none' ? (
+        <View style={st.actions}>
+          <Btn title={t('✏️ Edit order')} kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
+        </View>
+      ) : null}
       {factoryOpen ? (
         <FactoryPdfModal visible order={order} priv={priv} payments={payments} onClose={() => setFactoryOpen(false)} onSent={() => void live.reload()} />
       ) : null}
@@ -175,7 +181,7 @@ export default function OwnerOrder() {
               key={p.id}
               k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}${p.reviewed_at ? `  ${t('✓ checked')}` : ''}`}
               v={money(p.amount, cur)}
-              onLongPress={async () => {
+              onLongPress={edit.level !== 'all' ? undefined : async () => {
                 if (await confirm(t('Remove this payment?'), t('{0} from {1} will be deleted.', [money(p.amount, cur), when(p.paid_at)]), t('Remove'), true))
                   run(`pay-${p.id}`, () => deletePayment(p.id));
               }}
@@ -188,13 +194,14 @@ export default function OwnerOrder() {
           ) : (
             <Row k={t('Balance due')} v={money(m.balance, cur)} strong wine />
           )}
-          {!fullyPaid ? (
+          {!fullyPaid && edit.level !== 'all' ? <Text style={[st.muted, { marginTop: 10 }]}>{t('🔒 Recording a payment needs access from the owner.')}</Text> : null}
+          {!fullyPaid && edit.level === 'all' ? (
             <View style={[st.actions, { marginTop: 12, marginBottom: 0 }]}>
               <Btn title={t('＋ Record payment')} kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
               <Btn title={t('Paid in full')} style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />
             </View>
           ) : null}
-          {payments.length ? <Text style={[st.muted, { marginTop: 8 }]}>{t('Long-press a payment to remove it.')}</Text> : null}
+          {payments.length && edit.level === 'all' ? <Text style={[st.muted, { marginTop: 8 }]}>{t('Long-press a payment to remove it.')}</Text> : null}
         </Card>
       </Section>
 
@@ -202,6 +209,7 @@ export default function OwnerOrder() {
         <Timeline events={events} />
       </Section>
 
+      {edit.level !== 'none' ? (
       <Section title={t('⚠️ Urgent changes')}>
         <Card style={{ borderColor: '#F1D9A6', backgroundColor: '#FFFBF2' }}>
           <Text style={[st.muted, { marginBottom: 10 }]}>{t('Fix a mistake: move the status yourself. Setting In Stock or Delivered also switches every product ON.')}</Text>
@@ -238,6 +246,7 @@ export default function OwnerOrder() {
           ) : null}
         </Card>
       </Section>
+      ) : null}
     </ScrollView>
   );
 }

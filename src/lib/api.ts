@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport } from './types';
+import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState } from './types';
 import { t } from './i18n';
 
 const ORDER_SELECT =
@@ -186,6 +186,38 @@ export async function addOrderNote(orderId: string, message: string) {
   if (error) throw error;
 }
 
+// ---------- employees: editing lock + "Ask for access" (0016) ----------
+// null = the database doesn't have 0016 yet (everything works like before)
+export async function fetchEditState(orderId: string): Promise<EditState | null> {
+  const { data, error } = await supabase.rpc('edit_state', { p_order: orderId });
+  if (error) {
+    if (/edit_state|schema cache|function/i.test(error.message) && !/NOT_FOUND/.test(error.message)) return null;
+    throw error;
+  }
+  return data as EditState;
+}
+export async function requestEditAccess(orderId: string) {
+  const { error } = await supabase.rpc('request_edit_access', { p_order: orderId });
+  if (error) throw error;
+}
+export async function decideEditAccess(id: number, give: boolean): Promise<string> {
+  const { data, error } = await supabase.rpc('decide_edit_access', { p_id: id, p_give: give });
+  if (error) throw error;
+  return data as string;
+}
+// owner / supervisor: requests still waiting (optionally for one order)
+export async function fetchAccessRequests(orderId?: string): Promise<AccessRequest[]> {
+  let q = supabase
+    .from('edit_access')
+    .select('id, order_id, requested_at, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
+    .eq('status', 'pending')
+    .order('requested_at', { ascending: true });
+  if (orderId) q = q.eq('order_id', orderId);
+  const { data, error } = await q;
+  if (error) return []; // before 0016
+  return data as unknown as AccessRequest[];
+}
+
 // ---------- the accountant's reports to the owner (0015) ----------
 // owner / supervisor: everything. The accountant / the worker: only their own (the database decides).
 export async function fetchReports(f: { orderId?: string; driverId?: string } = {}): Promise<StaffReport[]> {
@@ -211,9 +243,11 @@ export async function markReportsSeen() {
 }
 // unread reports for the owner's 🔔 (0 until 0015 is run)
 export async function countUnseenReports(): Promise<number> {
-  const { count, error } = await supabase.from('staff_reports').select('id', { count: 'exact', head: true }).is('seen_at', null);
-  if (error) return 0;
-  return count ?? 0;
+  const [a, b] = await Promise.all([
+    supabase.from('staff_reports').select('id', { count: 'exact', head: true }).is('seen_at', null),
+    supabase.from('edit_access').select('id', { count: 'exact', head: true }).eq('status', 'pending'), // + access requests
+  ]);
+  return (a.error ? 0 : (a.count ?? 0)) + (b.error ? 0 : (b.count ?? 0));
 }
 export async function markDelivered(id: string) {
   const { error } = await supabase.rpc('mark_delivered', { p_order: id });

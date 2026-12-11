@@ -5,7 +5,8 @@ import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePh
 import { cachedBranches, fetchBranchMoney, fetchBranchOrders, useLive, type Money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, when } from '@/lib/format';
-import { isNetworkMessage, syncOutbox, useOutbox } from '@/lib/outbox';
+import { discardFromOutbox, isNetworkMessage, syncOutbox, useOutbox } from '@/lib/outbox';
+import { ask } from '@/lib/dialog';
 import { friendlyError } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
@@ -133,6 +134,19 @@ export default function Orders() {
                   <Text style={[st.meta, { color: C.danger }]}>{friendlyError({ message: j.lastError })}</Text>
                 ) : null}
                 <Btn title={t('🔄 Try again now')} kind="soft" style={{ marginTop: 10 }} onPress={() => void syncOutbox().then(() => live.reload())} />
+                {j.orderCreated && /EDIT_LOCKED|MONEY_LOCKED/.test(j.lastError ?? '') ? (
+                  <Btn
+                    title={t('Cancel these changes')}
+                    kind="ghost"
+                    style={{ marginTop: 8 }}
+                    onPress={async () => {
+                      if (await ask(t('Cancel these changes?'), t('The order stays as it is online. Your changes on this phone are deleted.'), t('Cancel changes'), true)) {
+                        discardFromOutbox(j.draft.id);
+                        void live.reload();
+                      }
+                    }}
+                  />
+                ) : null}
               </Card>
             ))}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />

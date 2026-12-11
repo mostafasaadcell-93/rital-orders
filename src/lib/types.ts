@@ -144,6 +144,27 @@ export type DraftOrder = {
 };
 
 // ---------- factories ----------
+// what an employee may change on an order (0016). Owner / supervisor: always 'all'.
+export type EditLevel = 'all' | 'details' | 'none';
+export type EditState = {
+  level: EditLevel;
+  mine: boolean; // he created it
+  creator: string | null;
+  details_until: string; // created + 30 minutes
+  grant_until: string | null; // access given: everything open until then
+  granted_by: string | null;
+  pending_at: string | null; // asked, waiting for the owner
+  refused_at: string | null;
+  now: string; // the server's clock (the phone's clock can be wrong)
+};
+export type AccessRequest = {
+  id: number;
+  order_id: string;
+  requested_at: string;
+  who?: { full_name: string } | null;
+  order?: { id: string; order_no: string | null; client_name: string; branch_id: string } | null;
+};
+
 // a private report to the owner: the accountant's (general) or the worker's (about a driver)
 export type StaffReport = {
   id: number;

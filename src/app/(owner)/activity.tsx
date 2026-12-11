@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { AccessRequests } from '@/components/EditAccess';
 import { BranchTag } from '@/components/order-bits';
 import { Banner, Card, Chips, Empty, Loading } from '@/components/ui';
 import { fetchActivity, fetchReports, markReportsSeen, OWNER_ALERT_KINDS, useLive } from '@/lib/api';
@@ -62,7 +63,13 @@ export default function Activity() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={reports.refreshing} onRefresh={reports.pullToRefresh} tintColor={C.wine} />}
-        ListHeaderComponent={<View style={{ marginBottom: 14 }}>{chips}</View>}
+        ListHeaderComponent={
+          <View style={{ marginBottom: 14 }}>
+            <AccessRequests showOrder />
+            <AccessRequests showOrder />
+          {chips}
+          </View>
+        }
         ListEmptyComponent={reports.data ? <Empty title={t('No reports yet')} text={t('Reports from the accountant, and the worker’s reports about drivers, show up here. Only you and the supervisor see them.')} /> : <Loading />}
         renderItem={({ item: r }) => (
           <Card
@@ -92,6 +99,7 @@ export default function Activity() {
       ListHeaderComponent={
         <View style={{ marginBottom: 14 }}>
           {live.error && !live.data ? <Banner tone="warn" text={t('No internet. Pull down to try again.')} /> : null}
+          <AccessRequests showOrder />
           {chips}
         </View>
       }

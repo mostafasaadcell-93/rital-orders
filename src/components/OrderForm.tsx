@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { cachedFactories, fetchFactories } from '@/lib/api';
 import { money, num } from '@/lib/format';
@@ -56,9 +56,11 @@ type Props = {
   autosaveKey: string; // unfinished typing is kept here, so nothing is lost if the app closes
   branchName: string;
   onSave: (d: DraftOrder) => void;
+  moneyLocked?: boolean; // employees editing after creating: prices / money read only (0016)
+  topNote?: ReactNode;
 };
 
-export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
+export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocked, topNote }: Props) {
   const [d, setD] = useState<DraftOrder>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -152,6 +154,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
+        {topNote}
         <Banner text={t('📍 {0}   ·   🔒 = only you see it. Workers never see prices, phone or address.', [branchName])} />
 
         <Section title={t('Client')}>
@@ -188,6 +191,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
               index={i}
               item={it}
               factories={factories}
+              priceLocked={moneyLocked}
               busy={adding === it.id}
               onChange={(p) => setItem(it.id, p)}
               onRemove={d.items.length > 1 ? () => removeItem(it.id) : undefined}
@@ -199,19 +203,20 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave }: Props) {
         </Section>
 
         <Section title={t('🔒 Payment')}>
+          {moneyLocked ? <Banner tone="warn" text={t('💰 Prices and money are locked. To change them, tap "Ask for access" and wait for the owner.')} /> : null}
           <View style={st.row3}>
             <View style={{ flex: 1 }}>
-              <Field label={t('Discount $')} value={d.discount} onChangeText={(v) => set('discount', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Discount $')} value={d.discount} onChangeText={(v) => set('discount', v)} keyboardType="decimal-pad" placeholder="0" editable={!moneyLocked} style={moneyLocked ? st.locked : undefined} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={t('Delivery $')} value={d.delivery_fee} onChangeText={(v) => set('delivery_fee', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Delivery $')} value={d.delivery_fee} onChangeText={(v) => set('delivery_fee', v)} keyboardType="decimal-pad" placeholder="0" editable={!moneyLocked} style={moneyLocked ? st.locked : undefined} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label={t('Deposit $')} value={d.deposit} onChangeText={(v) => set('deposit', v)} keyboardType="decimal-pad" placeholder="0" />
+              <Field label={t('Deposit $')} value={d.deposit} onChangeText={(v) => set('deposit', v)} keyboardType="decimal-pad" placeholder="0" editable={!moneyLocked} style={moneyLocked ? st.locked : undefined} />
             </View>
           </View>
           <Text style={st.smallLabel}>{t('Payment method')}</Text>
-          <Chips value={d.payment_method} onChange={(v) => set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: t(p) }))} />
+          <Chips value={d.payment_method} onChange={(v) => !moneyLocked && set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: t(p) }))} />
           <View style={st.totals}>
             <Line k={t('Subtotal')} v={money(tot.subtotal)} />
             {num(d.discount) ? <Line k={t('Discount')} v={'-' + money(num(d.discount))} /> : null}
@@ -235,6 +240,7 @@ function ItemEditor({
   index,
   item,
   factories,
+  priceLocked,
   busy,
   onChange,
   onRemove,
@@ -244,6 +250,7 @@ function ItemEditor({
   index: number;
   item: DraftItem;
   factories: Factory[];
+  priceLocked?: boolean;
   busy: boolean;
   onChange: (p: Partial<DraftItem>) => void;
   onRemove?: () => void;
@@ -272,7 +279,15 @@ function ItemEditor({
           <Field label={t('Qty')} value={item.qty} onChangeText={(v) => onChange({ qty: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
         </View>
         <View style={{ flex: 1 }}>
-          <Field label={t('🔒 Unit $')} value={item.unit_price} onChangeText={(v) => onChange({ unit_price: v })} keyboardType="decimal-pad" placeholder="0" />
+          <Field
+            label={t('🔒 Unit $')}
+            value={item.unit_price}
+            onChangeText={(v) => onChange({ unit_price: v })}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            editable={!priceLocked}
+            style={priceLocked ? st.locked : undefined}
+          />
         </View>
       </View>
       <Field lines label={t('Color / fabric')} value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder={t('e.g. Beige velvet')} />
@@ -313,6 +328,7 @@ function Line({ k, v, big, due }: { k: string; v: string; big?: boolean; due?: b
 }
 
 const st = StyleSheet.create({
+  locked: { backgroundColor: '#F1EDEC', color: C.muted },
   wrap: { padding: 16, paddingBottom: 60 },
   row3: { flexDirection: 'row', gap: 10 },
   item: { borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: 14, marginBottom: 12, backgroundColor: '#FFFDFC' },

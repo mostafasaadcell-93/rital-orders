@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { EditAccessCard, useEditState } from '@/components/EditAccess';
 import { OrderForm } from '@/components/OrderForm';
+import { ScrollView } from 'react-native';
 import { Banner, Loading } from '@/components/ui';
 import { cachedBranches, fetchOrder, fetchPrivate } from '@/lib/api';
 import { orderToDraft, readAutosave } from '@/lib/drafts';
@@ -22,11 +24,22 @@ export default function EditOrder() {
       .catch(() => setErr(t('No internet: this order is not saved on this phone, so it cannot be edited offline.')));
   }, [id, draft]);
 
+  const edit = useEditState(id);
+
   if (err) return <Banner tone="error" text={err} />;
-  if (!draft) return <Loading />;
+  if (!draft || edit.loading) return <Loading />;
+  // employees: closed -> the lock card with "Ask for access" instead of the form
+  if (edit.level === 'none')
+    return (
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <EditAccessCard edit={edit} />
+      </ScrollView>
+    );
   return (
     <OrderForm
       initial={draft}
+      moneyLocked={edit.level !== 'all'}
+      topNote={edit.isEmployee ? <EditAccessCard edit={edit} /> : null}
       autosaveKey={key}
       branchName={t(cachedBranches().find((b) => b.id === draft.branch_id)?.name ?? '')}
       onSave={(d) => {

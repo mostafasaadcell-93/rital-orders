@@ -137,6 +137,30 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
     };
   }, [me, role, push]);
 
+  // edit access: requests reach the owner / supervisor, answers reach the employee
+  useEffect(() => {
+    if (!me || !(ownerLike(role) || role === 'employee')) return;
+    const ch = supabase
+      .channel(`access-${me}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'edit_access' }, async (payload) => {
+        const r = payload.new as { order_id: string; requested_by: string; status: string; until: string | null };
+        if (!r?.order_id) return;
+        setTick((n) => n + 1);
+        const { data: o } = await supabase.from('orders').select('order_no, client_name').eq('id', r.order_id).maybeSingle();
+        const no = (o?.order_no as string | undefined) ?? '';
+        if (ownerLike(role) && payload.eventType === 'INSERT')
+          push({ icon: '🔑', title: t('{0} asks to edit {1}', [await whoName(r.requested_by), no]), body: (o?.client_name as string | undefined) ?? '', href: `/order/${r.order_id}` });
+        if (role === 'employee' && payload.eventType === 'UPDATE' && r.requested_by === me) {
+          if (r.status === 'granted') push({ icon: '🔓', title: t('Access given: {0}', [no]), body: t('You can edit everything, prices too, for 30 minutes.'), href: `/order/${r.order_id}` });
+          if (r.status === 'refused') push({ icon: '✕', title: t('Access refused: {0}', [no]), body: t('The owner said no.'), href: `/order/${r.order_id}` });
+        }
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me, role, push]);
+
   // the accountant's reports: only the owner and the supervisor hear about them
   useEffect(() => {
     if (!me || !ownerLike(role)) return;

@@ -38,6 +38,9 @@ export function friendlyError(e: unknown): string {
   if (msg.includes('EMPTY_MESSAGE')) return t('Write what the problem is.');
   if (/set_item_received|report_item_issue|clear_item_issue/.test(msg) && /function|schema cache/i.test(msg))
     return t('The database needs the latest update (0008). Ask the owner to run it in Supabase.');
+  if (msg.includes('MONEY_LOCKED')) return t('Prices and money are locked. Tap "Ask for access" on the order.');
+  if (msg.includes('EDIT_LOCKED')) return t('Editing is closed for this order. Tap "Ask for access" on the order.');
+  if (msg.includes('NOT_YOUR_ORDER')) return t('Only the employee who created this order can ask to edit it.');
   if (msg.includes('NOT_ALLOWED')) return t('Your account is not allowed to do this.');
   if (msg.includes('NOT_FOUND')) return t('This order no longer exists.');
   if (msg.includes('Invalid login credentials')) return t('Wrong login details.');
