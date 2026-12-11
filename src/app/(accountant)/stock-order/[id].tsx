@@ -3,7 +3,6 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
-import { DriverNotes } from '@/components/DriverNotes';
 import { TrackedItems } from '@/components/TrackedItems';
 import { Banner, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
 import { fetchEvents, fetchOrder, useLive } from '@/lib/api';
@@ -58,8 +57,6 @@ export default function StockOrder() {
           </>
         )}
       </Card>
-
-      <DriverNotes order={o} events={ev} canWrite={false} />
 
       {notes.length ? (
         <Card style={{ backgroundColor: '#FFF8E8', borderColor: '#F0DDB0' }}>

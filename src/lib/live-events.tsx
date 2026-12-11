@@ -51,7 +51,6 @@ function ownerToast(ev: OrderEvent, o: Brief, who: string): Omit<Toast, 'id'> | 
   if (ev.kind === 'item_received') return { icon: '☑️', title: t('{0}: {1} arrived', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress} · ${o.client_name}`, href };
   if (ev.kind === 'item_unreceived') return { icon: '↩️', title: t('{0}: {1} switched OFF', [o.order_no, itemName(ev, o)]), body: `${who} · ${progress}`, href };
   if (ev.kind === 'driver_set') return { icon: '🚚', title: t('{0}: driver {1}', [o.order_no, ev.note ?? '']), body: `${who} · ${o.client_name}`, href };
-  if (ev.kind === 'for_driver') return { icon: '🚚', title: t('Note for the driver on {0}', [o.order_no]), body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'note') return { icon: '📝', title: t('Note on {0}', [o.order_no]), body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'delivery_undone') return { icon: '↩️', title: t('{0}: delivery undone', [o.order_no]), body: `${who}: ${ev.note ?? ''}`, href };
   if (ev.kind === 'pending') return { icon: '↩️', title: t('{0} is back to Pending', [o.order_no]), body: t('A product was switched OFF · {0}', [progress]), href };
@@ -67,7 +66,6 @@ function workerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
   const href = `/job/${o.id}`;
   if (ev.kind === 'created') return { icon: '🆕', title: t('New order {0}', [o.order_no ?? '']), body: `${o.branch?.name ? t(o.branch.name) : ''} · ${o.title}`, href };
   if (ev.kind === 'edited') return { icon: '✏️', title: t('{0} was edited', [o.order_no]), body: t('The owner changed this order. Check the details.'), href };
-  if (ev.kind === 'for_driver') return { icon: '🚚', title: t('Note for the driver on {0}', [o.order_no]), body: ev.note ?? '', href };
   if (ev.kind === 'item_issue_fixed') return { icon: '👍', title: t('{0}: problem fixed', [o.order_no]), body: eventText({ ...ev, item: { name: itemName(ev, o) } }).label, href };
   if (ev.kind === 'pending' || ev.kind === 'in_stock' || ev.kind === 'delivered') {
     const label = t(ev.kind === 'pending' ? 'Pending' : ev.kind === 'in_stock' ? 'In Stock' : 'Delivered');
@@ -147,7 +145,11 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_reports' }, async (payload) => {
         const r = payload.new as StaffReport;
         setTick((n) => n + 1);
-        push({ icon: '📝', title: t('Report from {0}', [await whoName(r.by_user)]), body: r.body, href: '/activity?tab=reports' });
+        const who = await whoName(r.by_user);
+        if (r.driver_id) {
+          const { data: d } = await supabase.from('drivers').select('name').eq('id', r.driver_id).maybeSingle();
+          push({ icon: '🚚', title: t('Report about driver {0}', [(d?.name as string | undefined) ?? '']), body: `${who}: ${r.body}`, href: r.order_id ? `/order/${r.order_id}` : '/activity?tab=reports' });
+        } else push({ icon: '📝', title: t('Report from {0}', [who]), body: r.body, href: '/activity?tab=reports' });
       })
       .subscribe();
     return () => {

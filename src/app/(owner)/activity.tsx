@@ -63,11 +63,16 @@ export default function Activity() {
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={reports.refreshing} onRefresh={reports.pullToRefresh} tintColor={C.wine} />}
         ListHeaderComponent={<View style={{ marginBottom: 14 }}>{chips}</View>}
-        ListEmptyComponent={reports.data ? <Empty title={t('No reports yet')} text={t('The accountant’s reports to you show up here.')} /> : <Loading />}
+        ListEmptyComponent={reports.data ? <Empty title={t('No reports yet')} text={t('Reports from the accountant, and the worker’s reports about drivers, show up here. Only you and the supervisor see them.')} /> : <Loading />}
         renderItem={({ item: r }) => (
-          <Card style={!r.seen_at ? { borderColor: C.wine, borderWidth: 1.5 } : undefined}>
+          <Card
+            onPress={r.order ? () => router.push(`/order/${r.order!.id}`) : undefined}
+            style={!r.seen_at ? { borderColor: C.wine, borderWidth: 1.5 } : undefined}>
             <Text style={st.line}>
-              📝 <Text style={st.no}>{r.who?.full_name ?? t('Accountant')}</Text>
+              {r.driver_id ? '🚚 ' : '📝 '}
+              <Text style={st.no}>{r.who?.full_name ?? '—'}</Text>
+              {r.driver_id ? ' · ' + t('about driver {0}', [r.driver?.name ?? '—']) : ''}
+              {r.order?.order_no ? <Text style={st.no}>{' · ' + r.order.order_no}</Text> : null}
             </Text>
             <Text style={st.report}>{r.body}</Text>
             <Text style={[st.time, { marginTop: 8 }]}>{when(r.created_at)}</Text>

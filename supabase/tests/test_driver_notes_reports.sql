@@ -15,38 +15,37 @@ insert into orders (id, branch_id, client_name, title) values ('11111111-1111-11
 insert into drivers (id, name, phone) values ('22222222-2222-2222-2222-222222222222','Ahmad','03 123456');
 select set_order_driver('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
 
--- driver notes
+-- the worker reports about the driver (private)
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-select add_driver_note('11111111-1111-1111-1111-111111111111', '  Fragile glass top, 3rd floor  ');
 select 'worker sees the driver (Ahmad)' t, d.name from orders o join drivers d on d.id = o.driver_id;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
-select add_driver_note('11111111-1111-1111-1111-111111111111', 'Call before');
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
-select 'accountant sees driver + 2 notes' t, (select name from drivers), (select count(*) from order_events where kind='for_driver');
+select 'driver report id' t, send_report('  Came 2 hours late, scratched the table  ', '22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111');
+select 'worker sees his report' t, count(*), max(body) from staff_reports;
 do $$ begin
-  begin perform add_driver_note('11111111-1111-1111-1111-111111111111', 'x'); raise exception 'FAIL: accountant wrote a driver note';
-  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: accountant cannot write driver notes'; end;
-  update drivers set name = 'X'; if found then raise exception 'FAIL: accountant renamed a driver'; end if;
-  raise notice 'ok: accountant cannot edit drivers';
-end $$;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';
-do $$ begin
-  begin perform add_driver_note('11111111-1111-1111-1111-111111111111', 'x'); raise exception 'FAIL: other branch wrote';
-  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: other branch employee blocked'; end;
-end $$;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-do $$ begin
-  begin perform add_driver_note('11111111-1111-1111-1111-111111111111', '   '); raise exception 'FAIL: empty note';
-  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: empty note refused'; end;
+  begin perform send_report('x'); raise exception 'FAIL: worker sent a general report';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: worker cannot send general reports'; end;
+  begin perform send_report('   ', '22222222-2222-2222-2222-222222222222'); raise exception 'FAIL: empty';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: empty refused'; end;
   update drivers set name = 'X'; if found then raise exception 'FAIL: worker renamed a driver'; end if;
   raise notice 'ok: worker cannot edit drivers';
 end $$;
-select 'trimmed note' t, note from order_events where kind='for_driver' order by id limit 1;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
+select 'employee of that branch sees 0 reports + no history line' t, (select count(*) from staff_reports), (select count(*) from order_events where kind='for_driver');
+do $$ begin
+  begin perform send_report('x', '22222222-2222-2222-2222-222222222222'); raise exception 'FAIL: employee reported driver';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: employee cannot report drivers'; end;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select 'accountant sees driver name, 0 driver reports' t, (select name from drivers), (select count(*) from staff_reports);
+do $$ begin
+  begin perform send_report('x', '22222222-2222-2222-2222-222222222222'); raise exception 'FAIL: accountant reported driver';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: accountant cannot report drivers'; end;
+  update drivers set name = 'X'; if found then raise exception 'FAIL: accountant renamed a driver'; end if;
+end $$;
 
 -- reports
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select 'report id' t, send_report('Payment of RD-0002 missing in the book');
-select 'accountant sees own, not seen yet' t, count(*), bool_and(seen_at is null) from staff_reports;
+select 'accountant sees only her own (1), not seen' t, count(*), bool_and(seen_at is null) from staff_reports;
 do $$ begin
   begin perform mark_reports_seen(); raise exception 'FAIL: accountant marked seen';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: accountant cannot mark seen'; end;
@@ -54,7 +53,7 @@ do $$ begin
   exception when insufficient_privilege then raise notice 'ok: no direct insert'; end;
 end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-select 'worker sees 0 reports' t, count(*) from staff_reports;
+select 'worker sees only his own (1)' t, count(*) from staff_reports;
 do $$ begin
   begin perform send_report('x'); raise exception 'FAIL: worker sent a report';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: worker cannot send reports'; end;
@@ -62,7 +61,7 @@ end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
 select 'employee sees 0 reports' t, count(*) from staff_reports;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d1';
-select 'supervisor sees 1' t, count(*) from staff_reports;
+select 'supervisor sees both (2), driver report linked' t, count(*), count(driver_id), count(order_id) from staff_reports;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 select mark_reports_seen();
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';

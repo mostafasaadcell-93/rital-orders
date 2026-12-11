@@ -144,8 +144,19 @@ export type DraftOrder = {
 };
 
 // ---------- factories ----------
-// the accountant's report to the owner
-export type StaffReport = { id: number; body: string; created_at: string; seen_at: string | null; by_user: string; who?: { full_name: string } | null };
+// a private report to the owner: the accountant's (general) or the worker's (about a driver)
+export type StaffReport = {
+  id: number;
+  body: string;
+  created_at: string;
+  seen_at: string | null;
+  by_user: string;
+  driver_id?: string | null;
+  order_id?: string | null;
+  who?: { full_name: string } | null;
+  driver?: { name: string } | null;
+  order?: { id: string; order_no: string | null } | null;
+};
 
 export type Driver = { id: string; name: string; phone: string | null; active: boolean; created_at: string };
 

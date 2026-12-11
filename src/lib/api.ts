@@ -185,24 +185,24 @@ export async function addOrderNote(orderId: string, message: string) {
   const { error } = await supabase.rpc('add_order_note', { p_order: orderId, p_msg: message });
   if (error) throw error;
 }
-// a note for the driver (worker, owner, the branch's employees)
-export async function addDriverNote(orderId: string, message: string) {
-  const { error } = await supabase.rpc('add_driver_note', { p_order: orderId, p_msg: message });
-  if (error) throw error;
-}
 
 // ---------- the accountant's reports to the owner (0015) ----------
-export async function fetchReports(): Promise<StaffReport[]> {
-  const { data, error } = await supabase
+// owner / supervisor: everything. The accountant / the worker: only their own (the database decides).
+export async function fetchReports(f: { orderId?: string; driverId?: string } = {}): Promise<StaffReport[]> {
+  let q = supabase
     .from('staff_reports')
-    .select('id, body, created_at, seen_at, by_user, who:profiles!staff_reports_by_user_fkey(full_name)')
+    .select('id, body, created_at, seen_at, by_user, driver_id, order_id, who:profiles!staff_reports_by_user_fkey(full_name), driver:drivers(name), order:orders(id, order_no)')
     .order('created_at', { ascending: false })
     .limit(200);
+  if (f.orderId) q = q.eq('order_id', f.orderId);
+  if (f.driverId) q = q.eq('driver_id', f.driverId);
+  const { data, error } = await q;
   if (error) throw error;
   return data as unknown as StaffReport[];
 }
-export async function sendReport(message: string) {
-  const { error } = await supabase.rpc('send_report', { p_msg: message });
+// no driver = the accountant's general report. With a driver = the worker's report about him.
+export async function sendReport(message: string, driverId?: string, orderId?: string) {
+  const { error } = await supabase.rpc('send_report', { p_msg: message, p_driver: driverId ?? null, p_order: orderId ?? null });
   if (error) throw error;
 }
 export async function markReportsSeen() {
@@ -361,7 +361,7 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
 }
 
 // ---------- activity (owner) ----------
-export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending', 'for_driver'];
+export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending'];
 
 export async function fetchActivity(limit = 120): Promise<ActivityItem[]> {
   const { data, error } = await supabase

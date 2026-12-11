@@ -2,6 +2,7 @@
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DriverReports } from '@/components/DriverReport';
 import { BranchTag } from '@/components/order-bits';
 import { Banner, Btn, Card, Empty, Field, Loading, Section, StatusPill } from '@/components/ui';
 import { fetchDriverOrders, fetchDrivers, updateDriver } from '@/lib/api';
@@ -137,6 +138,7 @@ export default function DriverPage() {
                 }
               }}
             />
+            <DriverReports driverId={driver.id} />
           </>
         )}
       </Card>

@@ -19,7 +19,8 @@ import { eventText } from '@/lib/event-text';
 import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { DriverLine } from '@/components/DriverPicker';
-import { DriverNotes, waNumber } from '@/components/DriverNotes';
+import { DriverReports } from '@/components/DriverReport';
+import { waNumber } from '@/lib/phone';
 import { ownerLike } from '@/lib/types';
 
 const confirm = ask;
@@ -114,8 +115,8 @@ export default function OwnerOrder() {
       <LiveStatus order={order} />
       <Card>
         <DriverLine order={order} onChanged={reload} />
+        <DriverReports orderId={order.id} />
       </Card>
-      <DriverNotes order={order} events={events} canWrite address={priv?.client_address} onChanged={reload} />
       <TeamNotes events={events} />
 
       <View style={[st.actions, { marginBottom: 10 }]}>
