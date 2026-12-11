@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
+import { DriverNotes } from '@/components/DriverNotes';
 import { NoteModal } from '@/components/NoteModal';
 import { TrackedItems } from '@/components/TrackedItems';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
@@ -80,6 +81,8 @@ export default function Job() {
             />
           ) : null}
         </Card>
+
+        <DriverNotes order={o} events={live.data.ev} canWrite onChanged={live.reload} />
 
         <Card>
           <Text style={st.notesHead}>{t('📝 Notes to the owner')}</Text>

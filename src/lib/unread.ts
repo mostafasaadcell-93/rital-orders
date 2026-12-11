@@ -1,9 +1,10 @@
 // Unread count for the owner's 🔔: workers' updates since he last opened Activity.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { countUnread } from './api';
+import { countUnread, countUnseenReports } from './api';
 import { useAuth } from './auth';
 import { useLiveTick } from './live-events';
+import { ownerLike } from './types';
 
 const KEY = 'ro.activitySeen';
 const listeners = new Set<() => void>();
@@ -23,13 +24,15 @@ export function useUnread(): number {
   const tick = useLiveTick();
   const [n, setN] = useState(0);
   const me = profile?.id;
+  const role = profile?.role;
 
   const refresh = useCallback(() => {
     if (!me) return;
-    countUnread(seenSince(), me)
-      .then(setN)
+    // workers' updates + the accountant's unread reports (owner / supervisor only)
+    Promise.all([countUnread(seenSince(), me), ownerLike(role) ? countUnseenReports() : Promise.resolve(0)])
+      .then(([a, b]) => setN(a + b))
       .catch(() => {});
-  }, [me]);
+  }, [me, role]);
 
   useEffect(() => {
     refresh();

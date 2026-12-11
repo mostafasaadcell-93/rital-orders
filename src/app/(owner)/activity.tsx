@@ -1,24 +1,33 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { BranchTag } from '@/components/order-bits';
 import { Banner, Card, Chips, Empty, Loading } from '@/components/ui';
-import { fetchActivity, OWNER_ALERT_KINDS, useLive } from '@/lib/api';
+import { fetchActivity, fetchReports, markReportsSeen, OWNER_ALERT_KINDS, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { when } from '@/lib/format';
 import { markActivitySeen } from '@/lib/unread';
 import { C } from '@/lib/theme';
-import type { ActivityItem } from '@/lib/types';
+import { ownerLike, type ActivityItem, type StaffReport } from '@/lib/types';
 import { eventText } from '@/lib/event-text';
 import { t } from '@/lib/i18n';
 
-type Filter = 'workers' | 'all';
+type Filter = 'workers' | 'all' | 'reports';
 
 export default function Activity() {
   const router = useRouter();
   const { profile } = useAuth();
-  const [filter, setFilter] = useState<Filter>('workers');
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const isOwner = ownerLike(profile?.role);
+  const [filter, setFilter] = useState<Filter>(tab === 'reports' && isOwner ? 'reports' : 'workers');
   const live = useLive(() => fetchActivity(), [], 'activity');
+  // the accountant's reports (owner + supervisor only)
+  const reports = useLive(() => (isOwner ? fetchReports().catch(() => [] as StaffReport[]) : Promise.resolve([] as StaffReport[])), [isOwner], 'reports', 'staff_reports');
+  const unseen = (reports.data ?? []).filter((r) => !r.seen_at).length;
+  // looking at the reports = they're read (the accountant sees "✓ Read")
+  useEffect(() => {
+    if (filter === 'reports' && unseen) markReportsSeen().catch(() => {});
+  }, [filter, unseen]);
 
   // opening this page = everything here is "seen"
   useFocusEffect(
@@ -33,6 +42,41 @@ export default function Activity() {
     return all.filter((e) => OWNER_ALERT_KINDS.includes(e.kind) && e.by_user !== profile?.id);
   }, [live.data, filter, profile?.id]);
 
+  const chips = (
+    <Chips<Filter>
+      value={filter}
+      onChange={setFilter}
+      options={[
+        { value: 'workers', label: t('Workers’ updates') },
+        { value: 'all', label: t('Everything') },
+        ...(isOwner ? [{ value: 'reports' as Filter, label: unseen ? t('📝 Reports ({0} new)', [unseen]) : t('📝 Reports') }] : []),
+      ]}
+    />
+  );
+
+  if (filter === 'reports') {
+    return (
+      <FlatList
+        data={reports.data ?? []}
+        keyExtractor={(r) => `r${r.id}`}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={<RefreshControl refreshing={reports.refreshing} onRefresh={reports.pullToRefresh} tintColor={C.wine} />}
+        ListHeaderComponent={<View style={{ marginBottom: 14 }}>{chips}</View>}
+        ListEmptyComponent={reports.data ? <Empty title={t('No reports yet')} text={t('The accountant’s reports to you show up here.')} /> : <Loading />}
+        renderItem={({ item: r }) => (
+          <Card style={!r.seen_at ? { borderColor: C.wine, borderWidth: 1.5 } : undefined}>
+            <Text style={st.line}>
+              📝 <Text style={st.no}>{r.who?.full_name ?? t('Accountant')}</Text>
+            </Text>
+            <Text style={st.report}>{r.body}</Text>
+            <Text style={[st.time, { marginTop: 8 }]}>{when(r.created_at)}</Text>
+          </Card>
+        )}
+      />
+    );
+  }
+
   return (
     <FlatList
       data={items}
@@ -43,14 +87,7 @@ export default function Activity() {
       ListHeaderComponent={
         <View style={{ marginBottom: 14 }}>
           {live.error && !live.data ? <Banner tone="warn" text={t('No internet. Pull down to try again.')} /> : null}
-          <Chips<Filter>
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: 'workers', label: t('Workers’ updates') },
-              { value: 'all', label: t('Everything') },
-            ]}
-          />
+          {chips}
         </View>
       }
       ListEmptyComponent={live.data ? <Empty title={t('Nothing yet')} text={t('Workers’ updates (every product received, problems, deliveries) show up here.')} /> : <Loading />}
@@ -90,4 +127,5 @@ const st = StyleSheet.create({
   note: { fontSize: 14, color: C.danger, marginTop: 3, lineHeight: 19 },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   time: { fontSize: 12, color: C.muted },
+  report: { fontSize: 16, color: C.ink, lineHeight: 23, marginTop: 6 },
 });

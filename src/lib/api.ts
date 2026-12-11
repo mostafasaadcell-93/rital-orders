@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { BUCKET } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile } from './types';
+import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport } from './types';
 import { t } from './i18n';
 
 const ORDER_SELECT =
@@ -185,6 +185,36 @@ export async function addOrderNote(orderId: string, message: string) {
   const { error } = await supabase.rpc('add_order_note', { p_order: orderId, p_msg: message });
   if (error) throw error;
 }
+// a note for the driver (worker, owner, the branch's employees)
+export async function addDriverNote(orderId: string, message: string) {
+  const { error } = await supabase.rpc('add_driver_note', { p_order: orderId, p_msg: message });
+  if (error) throw error;
+}
+
+// ---------- the accountant's reports to the owner (0015) ----------
+export async function fetchReports(): Promise<StaffReport[]> {
+  const { data, error } = await supabase
+    .from('staff_reports')
+    .select('id, body, created_at, seen_at, by_user, who:profiles!staff_reports_by_user_fkey(full_name)')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data as unknown as StaffReport[];
+}
+export async function sendReport(message: string) {
+  const { error } = await supabase.rpc('send_report', { p_msg: message });
+  if (error) throw error;
+}
+export async function markReportsSeen() {
+  const { error } = await supabase.rpc('mark_reports_seen');
+  if (error) throw error;
+}
+// unread reports for the owner's 🔔 (0 until 0015 is run)
+export async function countUnseenReports(): Promise<number> {
+  const { count, error } = await supabase.from('staff_reports').select('id', { count: 'exact', head: true }).is('seen_at', null);
+  if (error) return 0;
+  return count ?? 0;
+}
 export async function markDelivered(id: string) {
   const { error } = await supabase.rpc('mark_delivered', { p_order: id });
   if (error) throw error;
@@ -240,7 +270,7 @@ export async function manageWorkers(body: Record<string, unknown>) {
 
 // ---------- live updates ----------
 // Calls load() now, whenever any order changes in the database, and when the app comes back to front.
-export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: string) {
+export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: string, table = 'orders') {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -274,7 +304,7 @@ export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: 
     };
     const ch = supabase
       .channel(`live-${channelKey}-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table }, soon)
       .subscribe();
     const app = AppState.addEventListener('change', (s) => s === 'active' && reload());
     return () => {
@@ -331,7 +361,7 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
 }
 
 // ---------- activity (owner) ----------
-export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending'];
+export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending', 'for_driver'];
 
 export async function fetchActivity(limit = 120): Promise<ActivityItem[]> {
   const { data, error } = await supabase

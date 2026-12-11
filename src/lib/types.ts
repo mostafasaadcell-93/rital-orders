@@ -144,6 +144,9 @@ export type DraftOrder = {
 };
 
 // ---------- factories ----------
+// the accountant's report to the owner
+export type StaffReport = { id: number; body: string; created_at: string; seen_at: string | null; by_user: string; who?: { full_name: string } | null };
+
 export type Driver = { id: string; name: string; phone: string | null; active: boolean; created_at: string };
 
 export type Factory = { id: string; name: string; name_ar: string | null; phone: string | null; sort: number; active: boolean };
