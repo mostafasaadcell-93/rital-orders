@@ -13,6 +13,7 @@ import { t, tn } from '@/lib/i18n';
 import { fetchMoneyBook, ordersCsv, paymentsCsv, saveCsv, setReviewed, type BookOrder, type BookRow } from '@/lib/money-book';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
+import { AccountantTabs } from '@/components/AccountantTabs';
 
 type Period = 'today' | 'week' | 'month' | 'last' | 'all' | 'custom';
 type Tab = 'summary' | 'payments' | 'owed';
@@ -172,6 +173,7 @@ export default function Money() {
           ),
         }}
       />
+      <AccountantTabs active="money" />
       <Text style={st.hello}>{t('Hi {0} 🧮', [profile?.full_name?.split(' ')[0] ?? ''])}</Text>
       <Text style={st.sub}>{t('Look only: you see the money of all branches and tick ✓ what you checked.')}</Text>
 

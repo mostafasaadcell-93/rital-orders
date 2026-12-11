@@ -27,7 +27,7 @@ import { t } from "@/lib/i18n";
 type Props = {
   items: OrderItem[];
   status: OrderStatus;
-  mode: "worker" | "manager";
+  mode: "worker" | "manager" | "viewer"; // viewer = the accountant: read only
   prices?: Record<string, number>;
   currency?: string;
   onChanged: () => Promise<void> | void;
@@ -143,7 +143,7 @@ function ItemTracking({
   onClear,
 }: {
   it: OrderItem;
-  mode: "worker" | "manager";
+  mode: "worker" | "manager" | "viewer"; // viewer = the accountant: read only
   locked: boolean;
   busy: boolean;
   onToggle: (on: boolean) => void;
@@ -210,13 +210,15 @@ function ItemTracking({
           <Text style={st.issueMeta}>
             {it.issuer?.full_name ?? t("Worker")} · {when(it.issue_at)}
           </Text>
-          <Btn
-            title={busy ? t("Saving…") : t("👍 Mark as fixed")}
-            kind="ghost"
-            style={{ marginTop: 8 }}
-            disabled={busy}
-            onPress={onClear}
-          />
+          {mode !== "viewer" ? (
+            <Btn
+              title={busy ? t("Saving…") : t("👍 Mark as fixed")}
+              kind="ghost"
+              style={{ marginTop: 8 }}
+              disabled={busy}
+              onPress={onClear}
+            />
+          ) : null}
         </View>
       ) : null}
 

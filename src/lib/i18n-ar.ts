@@ -1,6 +1,11 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "📦 Stock": "📦 المستودع",
+  "Look only: what the stock team is doing, live. Products received from the factories, problems and deliveries.": "للاطلاع فقط: ما يفعله فريق المستودع مباشرة. المنتجات الواصلة من المعامل، المشاكل والتسليمات.",
+  "⚠️ 1 open order has a problem reported": "⚠️ طلبية مفتوحة واحدة فيها مشكلة",
+  "⚠️ {0} open orders have a problem reported": "⚠️ {0} طلبيات مفتوحة فيها مشاكل",
+  "📦 All in the stock since {0}.": "📦 كلها بالمستودع منذ {0}.",
   "I’m a Supervisor": "أنا مشرف",
   "Same as the owner, when the owner is away": "مثل المالك، عندما يكون المالك غائباً",
   "Supervisor login": "دخول المشرف",
