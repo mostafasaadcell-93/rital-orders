@@ -12,11 +12,12 @@ import { t, tn } from '@/lib/i18n';
 import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Driver, Order } from '@/lib/types';
+import { ownerLike } from '@/lib/types';
 
 export default function DriverPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const isOwner = useAuth().profile?.role === 'owner';
+  const isOwner = ownerLike(useAuth().profile?.role);
   const [driver, setDriver] = useState<Driver | null | undefined>(undefined);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [err, setErr] = useState<string | null>(null);

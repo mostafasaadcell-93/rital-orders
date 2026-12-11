@@ -19,13 +19,14 @@ import { eventText } from '@/lib/event-text';
 import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { DriverLine } from '@/components/DriverPicker';
+import { ownerLike } from '@/lib/types';
 
 const confirm = ask;
 
 export default function OwnerOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const isOwner = useAuth().profile?.role === 'owner'; // employees can't delete
+  const isOwner = ownerLike(useAuth().profile?.role); // employees can't delete
   const waitingJob = useOutbox().find((j) => j.draft.id === id);
 
   const load = useCallback(async () => {

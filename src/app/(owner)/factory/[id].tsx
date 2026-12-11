@@ -13,11 +13,12 @@ import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Factory, FactorySend } from '@/lib/types';
 import { t, tn } from '@/lib/i18n';
+import { ownerLike } from '@/lib/types';
 
 export default function FactoryPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const isOwner = useAuth().profile?.role === 'owner';
+  const isOwner = ownerLike(useAuth().profile?.role);
   const [factory, setFactory] = useState<Factory | null>(null);
   const [sends, setSends] = useState<FactorySend[] | null>(null);
   const [err, setErr] = useState<string | null>(null);

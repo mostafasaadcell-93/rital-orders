@@ -44,6 +44,14 @@ export default function Welcome() {
           </View>
         </Pressable>
 
+        <Pressable style={({ pressed }) => [st.role, st.supervisor, pressed && st.pressed]} onPress={() => router.push('/login?role=supervisor')}>
+          <Text style={st.emoji}>🛡️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[st.roleTitle, { color: C.wine }]}>{t('I’m a Supervisor')}</Text>
+            <Text style={st.roleText}>{t('Same as the owner, when the owner is away')}</Text>
+          </View>
+        </Pressable>
+
         <Pressable style={({ pressed }) => [st.role, st.employee, pressed && st.pressed]} onPress={() => router.push('/login?role=employee')}>
           <Text style={st.emoji}>🧾</Text>
           <View style={{ flex: 1 }}>
@@ -82,6 +90,7 @@ const st = StyleSheet.create({
   role: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 20, borderRadius: R.lg, marginBottom: 14 },
   owner: { backgroundColor: C.wine },
   employee: { backgroundColor: C.sandSoft, borderWidth: 1, borderColor: '#EAD6C0' },
+  supervisor: { backgroundColor: C.wineSoft, borderWidth: 1.5, borderColor: C.wine },
   worker: { backgroundColor: C.stone, borderWidth: 1, borderColor: C.line },
   pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
   emoji: { fontSize: 30 },

@@ -58,7 +58,8 @@ export default function Branches() {
         <Btn title={t('🔔 Activity (all branches)')} kind="ghost" onPress={() => router.push('/activity')} />
         <Btn title={t('🏭 Factories')} kind="ghost" onPress={() => router.push('/factories')} />
         <Btn title={t('👥 Team (workers & employees)')} kind="ghost" onPress={() => router.push('/workers')} />
-        <Btn title={t('👤 My account & password')} kind="soft" onPress={() => router.push('/account')} />
+        {/* the supervisor's PIN is set by the owner (Team page) */}
+        {profile?.role === 'owner' ? <Btn title={t('👤 My account & password')} kind="soft" onPress={() => router.push('/account')} /> : null}
       </View>
     </ScrollView>
   );

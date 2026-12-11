@@ -12,10 +12,11 @@ import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import type { Branch, Profile } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { ownerLike } from '@/lib/types';
 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
-type Kind = 'worker' | 'employee' | 'accountant';
-const KIND_LABEL: Record<string, string> = { worker: 'Worker', employee: 'Employee', accountant: 'Accountant' };
+type Kind = 'worker' | 'employee' | 'accountant' | 'supervisor';
+const KIND_LABEL: Record<string, string> = { worker: 'Worker', employee: 'Employee', accountant: 'Accountant', supervisor: 'Supervisor' };
 
 export default function Team() {
   const { profile } = useAuth();
@@ -54,13 +55,17 @@ export default function Team() {
   const employees = useMemo(() => (team ?? []).filter((p) => p.role === 'employee' && !p.removed_at), [team]);
   const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker' && !p.removed_at), [team]);
   const accountants = useMemo(() => (team ?? []).filter((p) => p.role === 'accountant' && !p.removed_at), [team]);
+  const supervisors = useMemo(() => (team ?? []).filter((p) => p.role === 'supervisor' && !p.removed_at), [team]);
+  const iAmOwner = profile?.role === 'owner'; // only the owner manages supervisors
   const removed = useMemo(() => (team ?? []).filter((p) => !!p.removed_at), [team]);
   const [showRemoved, setShowRemoved] = useState(false);
 
   async function remove(p: Profile) {
     const ok = await ask(
       t('Remove {0}?', [p.full_name]),
-      t('Their login is deleted for good: they can never log in again and they leave the team list. Their name stays on every order they worked on. This cannot be undone.'),
+      t(
+        'Their login is deleted for good: they can never log in again and they leave the team list. Their name stays on every order they worked on. This cannot be undone.',
+      ),
       t('Remove'),
       true,
     );
@@ -78,7 +83,7 @@ export default function Team() {
     }
   }
 
-  if (profile?.role !== 'owner') return <Redirect href="/orders" />;
+  if (!ownerLike(profile?.role)) return <Redirect href="/orders" />;
 
   async function add() {
     if (kind === 'employee' && !branchId) return say(t('Branch'), t('Choose which branch this employee works in.'));
@@ -142,31 +147,42 @@ export default function Team() {
           )}
         </View>
       ) : null}
-      <View style={st.btns}>
-        <Btn
-          title={t('New PIN')}
-          kind="soft"
-          style={{ flex: 1 }}
-          busy={busy === p.id}
-          onPress={() => {
-            const n = randomPin();
-            update(p, { pin: n }, t('New PIN for {0}: {1}', [p.full_name, n]));
-          }}
-        />
-        {p.role === 'employee' ? (
-          <Btn title={moving === p.id ? t('Cancel') : t('Change branch')} kind="ghost" style={{ flex: 1 }} onPress={() => setMoving(moving === p.id ? null : p.id)} />
-        ) : null}
-        <Btn
-          title={p.active ? t('Disable') : t('Enable')}
-          kind={p.active ? 'ghost' : 'primary'}
-          style={{ flex: 1 }}
-          busy={busy === p.id}
-          onPress={() => update(p, { active: !p.active })}
-        />
-      </View>
-      <Pressable onPress={() => remove(p)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 12 }} disabled={busy === p.id}>
-        <Text style={st.remove}>{t('🗑️ Remove from the team')}</Text>
-      </Pressable>
+      {p.role === 'supervisor' && !iAmOwner ? (
+        <Text style={[st.user, { marginTop: 10 }]}>{t('Only the owner can change supervisors.')}</Text>
+      ) : (
+        <>
+          <View style={st.btns}>
+            <Btn
+              title={t('New PIN')}
+              kind="soft"
+              style={{ flex: 1 }}
+              busy={busy === p.id}
+              onPress={() => {
+                const n = randomPin();
+                update(p, { pin: n }, t('New PIN for {0}: {1}', [p.full_name, n]));
+              }}
+            />
+            {p.role === 'employee' ? (
+              <Btn
+                title={moving === p.id ? t('Cancel') : t('Change branch')}
+                kind="ghost"
+                style={{ flex: 1 }}
+                onPress={() => setMoving(moving === p.id ? null : p.id)}
+              />
+            ) : null}
+            <Btn
+              title={p.active ? t('Disable') : t('Enable')}
+              kind={p.active ? 'ghost' : 'primary'}
+              style={{ flex: 1 }}
+              busy={busy === p.id}
+              onPress={() => update(p, { active: !p.active })}
+            />
+          </View>
+          <Pressable onPress={() => remove(p)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 12 }} disabled={busy === p.id}>
+            <Text style={st.remove}>{t('🗑️ Remove from the team')}</Text>
+          </Pressable>
+        </>
+      )}
     </Card>
   );
 
@@ -197,6 +213,7 @@ export default function Team() {
               { value: 'worker', label: t('🔧 Worker') },
               { value: 'employee', label: t('🧾 Employee') },
               { value: 'accountant', label: t('🧮 Accountant') },
+              ...(iAmOwner ? [{ value: 'supervisor' as Kind, label: t('🛡️ Supervisor') }] : []),
             ]}
           />
           <Text style={st.explain}>
@@ -204,7 +221,9 @@ export default function Team() {
               ? t('Stock team: sees orders from all 3 branches (no prices), switches each product ON when it arrives, and delivers.')
               : kind === 'accountant'
                 ? t('Looks only: sees the money of all 3 branches (totals, payments, who owes) and ticks ✓ Reviewed. Cannot change anything.')
-                : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
+                : kind === 'supervisor'
+                  ? t('Your assistant: can do everything you can (all branches, prices, payments, team), except managing supervisors and your account.')
+                  : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
           </Text>
           {kind === 'employee' ? (
             <View style={{ marginBottom: 12 }}>
@@ -212,11 +231,31 @@ export default function Team() {
               <Chips value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
             </View>
           ) : null}
-          <Field label={t('Full name')} value={name} onChangeText={setName} placeholder={t('e.g. Ali Hassan')} hint={t('Shown on the orders he or she handles.')} />
-          <Field label={t('Username')} value={username} onChangeText={(v) => setUsername(v.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" placeholder={t('e.g. ali')} />
+          <Field
+            label={t('Full name')}
+            value={name}
+            onChangeText={setName}
+            placeholder={t('e.g. Ali Hassan')}
+            hint={t('Shown on the orders he or she handles.')}
+          />
+          <Field
+            label={t('Username')}
+            value={username}
+            onChangeText={(v) => setUsername(v.replace(/\s/g, '').toLowerCase())}
+            autoCapitalize="none"
+            placeholder={t('e.g. ali')}
+          />
           <Field label={t('6-digit PIN')} value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
           <Btn
-            title={kind === 'employee' ? t('Add employee') : kind === 'accountant' ? t('Add accountant') : t('Add worker')}
+            title={
+              kind === 'employee'
+                ? t('Add employee')
+                : kind === 'accountant'
+                  ? t('Add accountant')
+                  : kind === 'supervisor'
+                    ? t('Add supervisor')
+                    : t('Add worker')
+            }
             onPress={add}
             busy={busy === 'add'}
             disabled={!name.trim() || username.length < 3 || pin.length !== 6 || (kind === 'employee' && !branchId)}
@@ -229,6 +268,7 @@ export default function Team() {
 
       {team ? (
         <>
+          {supervisors.length ? <Section title={t('Supervisors ({0})', [supervisors.length])}>{supervisors.map(person)}</Section> : null}
           <Section title={t('Employees ({0})', [employees.length])}>
             {employees.length ? (
               branches.map((b) => {
@@ -245,12 +285,8 @@ export default function Team() {
               <Empty title={t('No employees yet')} text={t('Add one above and choose the branch.')} />
             )}
           </Section>
-          <Section title={t('Workers ({0})', [workers.length])}>
-            {workers.length ? workers.map(person) : <Empty title={t('No workers yet')} />}
-          </Section>
-          {accountants.length ? (
-            <Section title={t('Accountant ({0})', [accountants.length])}>{accountants.map(person)}</Section>
-          ) : null}
+          <Section title={t('Workers ({0})', [workers.length])}>{workers.length ? workers.map(person) : <Empty title={t('No workers yet')} />}</Section>
+          {accountants.length ? <Section title={t('Accountant ({0})', [accountants.length])}>{accountants.map(person)}</Section> : null}
           {removed.length ? (
             <View style={{ marginTop: 8 }}>
               <Pressable onPress={() => setShowRemoved(!showRemoved)} hitSlop={8}>

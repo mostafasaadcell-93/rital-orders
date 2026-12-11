@@ -1,6 +1,17 @@
 // Arabic texts. The key is the English text used in the app (see t() in ./i18n).
 // To fix a word: change the Arabic on the right, keep the {0} {1} markers.
 export const AR: Record<string, string> = {
+  "I’m a Supervisor": "أنا مشرف",
+  "Same as the owner, when the owner is away": "مثل المالك، عندما يكون المالك غائباً",
+  "Supervisor login": "دخول المشرف",
+  "Welcome 🛡️": "أهلاً 🛡️",
+  "Supervisor": "مشرف",
+  "Supervisors ({0})": "المشرفون ({0})",
+  "🛡️ Supervisor": "🛡️ مشرف",
+  "Add supervisor": "أضف مشرفاً",
+  "Only the owner can change supervisors.": "المالك فقط يستطيع تعديل المشرفين.",
+  "Your assistant: can do everything you can (all branches, prices, payments, team), except managing supervisors and your account.": "مساعدك: يستطيع فعل كل ما تفعله (كل الفروع، الأسعار، الدفعات، الفريق)، ما عدا إدارة المشرفين وحسابك.",
+  "This is a supervisor account. Go back and tap \"I’m a Supervisor\".": "هذا حساب مشرف. ارجع واضغط «أنا مشرف».",
   "1 new order": "طلبية جديدة واحدة",
   "1 order not fully paid": "طلبية واحدة غير مدفوعة بالكامل",
   "1 payment": "دفعة واحدة",

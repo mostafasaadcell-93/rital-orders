@@ -9,6 +9,7 @@ import { outboxJobs, syncOutbox } from '@/lib/outbox';
 import { C } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 import { LangRoot } from '@/components/Lang';
+import { ownerLike } from '@/lib/types';
 
 export default function RootLayout() {
   return (
@@ -23,7 +24,7 @@ export default function RootLayout() {
 
 function Gate() {
   const { ready, session, profile } = useAuth();
-  const isOwner = !!session && profile?.role === 'owner' && profile.active;
+  const isOwner = !!session && ownerLike(profile?.role) && !!profile?.active;
   // employees use the owner screens, locked to their own branch
   const isEmployee = !!session && profile?.role === 'employee' && profile.active && !!profile.branch_id;
   const isManager = isOwner || isEmployee;

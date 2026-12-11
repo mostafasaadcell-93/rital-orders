@@ -4,7 +4,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // accounts the owner manages (the owner account itself is never touched here)
-const TEAM_ROLES = ['worker', 'employee', 'accountant'];
+const TEAM_ROLES = ['worker', 'employee', 'accountant', 'supervisor'];
 
 const WORKER_DOMAIN = 'workers.ritalorders.app';
 const cors = {
@@ -51,12 +51,15 @@ Deno.serve(async (req) => {
   const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
   if (userErr || !userData.user) return reply(401, { error: 'Not logged in' });
   const { data: me } = await admin.from('profiles').select('role, active').eq('id', userData.user.id).single();
-  if (!me || me.role !== 'owner' || !me.active) return reply(403, { error: 'Owner only' });
+  if (!me || (me.role !== 'owner' && me.role !== 'supervisor') || !me.active) return reply(403, { error: 'Owner only' });
+  // supervisors manage the team like the owner, but only the owner manages supervisors
+  const isRealOwner = me.role === 'owner';
+  const ownerOnly = () => reply(403, { error: 'Only the owner can manage supervisors' });
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad JSON' }); }
 
-  const role = body.role === 'employee' ? 'employee' : body.role === 'accountant' ? 'accountant' : 'worker';
+  const role = body.role === 'employee' ? 'employee' : body.role === 'accountant' ? 'accountant' : body.role === 'supervisor' ? 'supervisor' : 'worker';
   async function branchOk(b: unknown) {
     if (typeof b !== 'string' || !b) return false;
     const { data } = await admin.from('branches').select('id').eq('id', b).maybeSingle();
@@ -65,6 +68,7 @@ Deno.serve(async (req) => {
 
   // 2) create a worker or an employee
   if (body.action === 'create') {
+    if (role === 'supervisor' && !isRealOwner) return ownerOnly();
     const username = cleanUsername(body.username);
     if (role === 'employee' && !(await branchOk(body.branch_id))) return reply(400, { error: 'Choose the branch for this employee' });
     const fullName = String(body.full_name ?? '').trim();
@@ -99,6 +103,7 @@ Deno.serve(async (req) => {
     const id = String(body.id ?? '');
     const { data: target } = await admin.from('profiles').select('id, role').eq('id', id).maybeSingle();
     if (!target || !TEAM_ROLES.includes(target.role)) return reply(404, { error: 'Account not found' });
+    if (target.role === 'supervisor' && !isRealOwner) return ownerOnly();
 
     const patch: Record<string, unknown> = {};
     if (body.full_name !== undefined) {
@@ -135,6 +140,7 @@ Deno.serve(async (req) => {
     const id = String(body.id ?? '');
     const { data: target } = await admin.from('profiles').select('id, role, removed_at').eq('id', id).maybeSingle();
     if (!target || !TEAM_ROLES.includes(target.role)) return reply(404, { error: 'Account not found' });
+    if (target.role === 'supervisor' && !isRealOwner) return ownerOnly();
     if (target.removed_at) return reply(200, { ok: true });
 
     // locked forever + a random password + the username freed (the old email is renamed)

@@ -1,4 +1,6 @@
-export type Role = 'owner' | 'employee' | 'worker' | 'accountant';
+export type Role = 'owner' | 'supervisor' | 'employee' | 'worker' | 'accountant';
+// the supervisor (the owner's assistant) uses the app exactly like the owner
+export const ownerLike = (r?: string | null) => r === 'owner' || r === 'supervisor';
 export type OrderStatus = 'pending' | 'in_stock' | 'delivered';
 
 export type Profile = {
