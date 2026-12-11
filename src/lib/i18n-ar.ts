@@ -632,4 +632,11 @@ export const AR: Record<string, string> = {
   "🔒 Recording a payment needs access from the owner.": "🔒 تسجيل دفعة يحتاج صلاحية من المالك.",
   "🔒 View only": "🔒 عرض فقط",
   "🔓 Access given by {0}": "🔓 أعطى الصلاحية {0}",
+  "🔎 Search: client, phone, product, color, factory, branch...": "🔎 ابحث: الزبون، الهاتف، المنتج، اللون، المصنع، الفرع...",
+  "🔎 1 order found (all tabs)": "🔎 تم العثور على طلبية واحدة (كل الأقسام)",
+  "🔎 {0} orders found (all tabs)": "🔎 تم العثور على {0} طلبية (كل الأقسام)",
+  "Nothing found": "لم يتم العثور على شيء",
+  "Try another word: part of the client name, a product, a color, a factory, or 6+ digits of the phone.": "جرّب كلمة أخرى: جزء من اسم الزبون، منتج، لون، مصنع، أو 6 أرقام أو أكثر من الهاتف.",
+  "🔎 Product: {0}": "🔎 المنتج: {0}",
+  "🔎 Matches the client’s phone number": "🔎 يطابق رقم هاتف الزبون",
 };

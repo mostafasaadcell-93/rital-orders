@@ -55,6 +55,20 @@ export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
 }
 
 // Workers: all 3 branches together. Open + in progress, plus recently delivered.
+// ---------- search (0017): ids of every order that matches, phone included (matched in the database) ----------
+// [] before 0017 is run or offline: the search inside the app still works
+export async function searchOrderIds(q: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc('search_orders', { p_q: q });
+  if (error) return [];
+  return (data as unknown as (string | { search_orders: string })[]).map((r) => (typeof r === 'string' ? r : r.search_orders));
+}
+export async function fetchOrdersByIds(ids: string[]): Promise<Order[]> {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from('orders').select(ORDER_SELECT).in('id', ids.slice(0, 100));
+  if (error) return [];
+  return (data as unknown as Order[]).map(sortItems);
+}
+
 export async function fetchWorkerOrders(): Promise<Order[]> {
   const since = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString(); // worker's History: last 3 months
   const [active, done] = await Promise.all([

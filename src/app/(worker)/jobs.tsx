@@ -1,9 +1,10 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
-import { cachedBranches, fetchBranches, fetchWorkerOrders, useLive } from '@/lib/api';
+import { cachedBranches, fetchBranches, fetchOrdersByIds, fetchWorkerOrders, searchOrderIds, useLive } from '@/lib/api';
+import { matchedProduct, orderMatches } from '@/lib/search';
 import { useAuth } from '@/lib/auth';
 import { dayLabel, dayOnly, when } from '@/lib/format';
 import { C } from '@/lib/theme';
@@ -27,6 +28,32 @@ export default function Jobs() {
   }, []);
   const orders = useMemo(() => live.data ?? [], [live.data]);
 
+  // 🔎 search: instantly in the app (everything on the order), plus the database for the client's
+  // phone and old orders. While searching, all tabs are searched together.
+  const [q, setQ] = useState('');
+  const query = q.trim();
+  const [server, setServer] = useState<{ q: string; ids: string[]; extra: Order[] }>({ q: '', ids: [], extra: [] });
+  useEffect(() => {
+    if (query.length < 2) return;
+    const timer = setTimeout(async () => {
+      const ids = await searchOrderIds(query);
+      const known = new Set(orders.map((o) => o.id));
+      const extra = await fetchOrdersByIds(ids.filter((id) => !known.has(id)));
+      setServer({ q: query, ids, extra });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [query, orders]);
+  const results = useMemo(() => {
+    if (!query) return [];
+    const serverIds = new Set(server.q === query ? server.ids : []);
+    const pool = [...orders, ...(server.q === query ? server.extra : [])];
+    const rank = (o: Order) => (o.status === 'pending' ? 0 : o.status === 'in_stock' ? 1 : 2);
+    return pool
+      .filter((o) => (branch === 'all' || o.branch_id === branch) && (orderMatches(o, query) || serverIds.has(o.id)))
+      .sort((a, b) => rank(a) - rank(b) || (b.delivered_at ?? b.created_at).localeCompare(a.delivered_at ?? a.created_at));
+  }, [query, orders, server, branch]);
+  const searching = !!query;
+
   const lists = useMemo(() => {
     const inBranch = (o: Order) => branch === 'all' || o.branch_id === branch;
     return {
@@ -35,11 +62,11 @@ export default function Jobs() {
       done: orders.filter((o) => o.status === 'delivered' && inBranch(o)),
     };
   }, [orders, branch]);
-  const shown = lists[tab];
+  const shown = searching ? results : lists[tab];
   // History: grouped by delivery day, newest first
   type Row = Order | { header: string; n: number };
   const rows = useMemo<Row[]>(() => {
-    if (tab !== 'done') return shown;
+    if (searching || tab !== 'done') return shown;
     const out: Row[] = [];
     let last = '';
     for (const o of shown) {
@@ -51,7 +78,7 @@ export default function Jobs() {
       out.push(o);
     }
     return out;
-  }, [shown, tab]);
+  }, [shown, tab, searching]);
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
 
@@ -79,6 +106,25 @@ export default function Jobs() {
         ListHeaderComponent={
           <View style={{ marginBottom: 14, gap: 10 }}>
             {live.error ? <Banner tone="warn" text={t('No internet. Connect to update orders.')} /> : null}
+            <View style={st.searchWrap}>
+              <TextInput
+                value={q}
+                onChangeText={setQ}
+                placeholder={t('🔎 Search: client, phone, product, color, factory, branch...')}
+                placeholderTextColor="#A9A1A0"
+                style={st.search}
+                returnKeyType="search"
+                autoCorrect={false}
+              />
+              {q ? (
+                <Pressable onPress={() => setQ('')} hitSlop={10} style={st.clear}>
+                  <Text style={st.clearTxt}>✕</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            {searching ? (
+              <Text style={st.found}>{tn(results.length, '🔎 1 order found (all tabs)', '🔎 {0} orders found (all tabs)')}</Text>
+            ) : (
             <Chips<Tab>
               value={tab}
               onChange={setTab}
@@ -88,6 +134,7 @@ export default function Jobs() {
                 { value: 'done', label: t('📜 History') },
               ]}
             />
+            )}
             {branches.length ? (
               <Chips
                 value={branch}
@@ -98,7 +145,9 @@ export default function Jobs() {
           </View>
         }
         ListEmptyComponent={
-          live.data ? (
+          searching ? (
+            <Empty title={t('Nothing found')} text={t('Try another word: part of the client name, a product, a color, a factory, or 6+ digits of the phone.')} />
+          ) : live.data ? (
             <Empty
               title={tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
               text={tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
@@ -132,6 +181,7 @@ export default function Jobs() {
                     {o.title}
                   </Text>
                   <Text style={st.client}>👤 {o.client_name}</Text>
+                  {searching ? <SearchHint o={o} q={query} /> : null}
                   <View style={[st.top, { marginTop: 6, justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }]}>
                     <BranchTag id={o.branch_id} name={o.branch?.name} />
                     <Tag text={tn(o.items?.length ?? 0, '1 item', '{0} items')} />
@@ -163,7 +213,22 @@ export default function Jobs() {
   );
 }
 
+// why this order came up: the product that matched, or the phone (never shown)
+function SearchHint({ o, q }: { o: Order; q: string }) {
+  if (orderMatches(o, q)) {
+    const p = matchedProduct(o, q);
+    return p ? <Text style={st.hint}>{t('🔎 Product: {0}', [p])}</Text> : null;
+  }
+  return <Text style={st.hint}>{t('🔎 Matches the client’s phone number')}</Text>;
+}
+
 const st = StyleSheet.create({
+  searchWrap: { justifyContent: 'center' },
+  search: { borderWidth: 1.5, borderColor: C.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, paddingEnd: 40, fontSize: 16, backgroundColor: C.white, color: C.ink },
+  clear: { position: 'absolute', end: 12, padding: 4 },
+  clearTxt: { fontSize: 16, color: C.muted, fontWeight: '800' },
+  found: { fontSize: 14, fontWeight: '700', color: C.wine },
+  hint: { fontSize: 13, color: C.wine, marginTop: 3, fontWeight: '600' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   no: { fontWeight: '800', color: C.wine, fontSize: 14, letterSpacing: 0.5 },
   title: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 4 },

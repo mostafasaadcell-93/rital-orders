@@ -13,6 +13,7 @@ import { t, tn } from '@/lib/i18n';
 import { C, R } from '@/lib/theme';
 import type { Order } from '@/lib/types';
 import { receivedCount } from '@/lib/worker-actions';
+import { orderMatches } from '@/lib/search';
 
 type Tab = 'waiting' | 'stock' | 'done';
 
@@ -35,7 +36,7 @@ export default function StockWatch() {
     const s = q.trim().toLowerCase();
     const ok = (o: Order) =>
       (branch === 'all' || o.branch_id === branch) &&
-      (!s || `${o.order_no} ${o.client_name} ${o.title} ${o.taker?.full_name ?? ''}`.toLowerCase().includes(s));
+      (!s || orderMatches(o, s));
     return {
       waiting: orders.filter((o) => o.status === 'pending' && ok(o)),
       stock: orders.filter((o) => o.status === 'in_stock' && ok(o)),
