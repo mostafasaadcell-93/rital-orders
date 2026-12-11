@@ -653,4 +653,7 @@ export const AR: Record<string, string> = {
   "🚚 No driver yet": "🚚 لا سائق بعد",
   "Was due {0}": "كان موعدها {0}",
   "🚚 Driver: {0}": "🚚 السائق: {0}",
+  "📤 WhatsApp": "📤 واتساب",
+  "⏳ Preparing...": "⏳ جاري التحضير...",
+  "Could not make the PDF. Use Print / Save PDF instead.": "تعذّر إنشاء ملف PDF. استعمل طباعة / حفظ PDF بدلاً من ذلك.",
 };

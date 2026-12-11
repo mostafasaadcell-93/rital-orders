@@ -50,22 +50,54 @@ function pdfName(order: Order, _opts: SheetOptions): string {
 }
 
 // Web app only: a top bar to go back to the app (the PDF page has no browser buttons on the
-// iPhone home-screen app) + print again. Hidden on the printed page.
-function webBar(appUrl: string) {
+// iPhone home-screen app) + print again. Android also gets "📤 WhatsApp": the PDF file is made
+// right on the phone and handed to the share sheet (no saving / printing first).
+// Hidden on the printed page.
+// Android: the PDF maker (html2pdf, in /public/vendor) goes INSIDE the PDF page, so the page needs no network
+let pdfLib: Promise<string | null> | null = null;
+function androidPdfLib(): Promise<string | null> {
+  if (Platform.OS !== 'web' || !/Android/i.test(navigator.userAgent)) return Promise.resolve(null);
+  pdfLib ??= fetch('/vendor/html2pdf.bundle.min.js')
+    .then((r) => (r.ok ? r.text() : null))
+    .then((js) => (js ? js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--') : null))
+    .catch(() => {
+      pdfLib = null; // try again next time
+      return null;
+    });
+  return pdfLib;
+}
+
+function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
   const back = t('← Back');
   const print = t('🖨️ Print / Save PDF');
-  return `<div class="webbar">
+  const L = {
+    share: t('📤 WhatsApp'),
+    preparing: t('⏳ Preparing...'),
+    ready: t('📤 WhatsApp'),
+    failed: t('Could not make the PDF. Use Print / Save PDF instead.'),
+  };
+  const lib = `${new URL(appUrl).origin}/vendor/html2pdf.bundle.min.js`;
+  return `${inlineLib ? `<script>${inlineLib}</script>` : ''}<div class="webbar">
   <button onclick="goBack()">${back}</button>
-  <button class="p" onclick="window.print()">${print}</button>
+  <span class="right">
+    <button class="w" id="wa" style="display:none" onclick="sharePdf()">${L.share}</button>
+    <button class="p" onclick="window.print()">${print}</button>
+  </span>
 </div>
 <style>
   .webbar { position: sticky; top: 0; z-index: 9; display: flex; gap: 10px; justify-content: space-between; padding: 10px 12px;
             background: #fff; border-bottom: 1px solid #eee; }
+  .webbar .right { display: flex; gap: 10px; }
   .webbar button { font: 700 16px -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 10px 18px; border-radius: 999px;
                    border: 1.5px solid #8C1C21; background: #fff; color: #8C1C21; cursor: pointer; }
   .webbar button.p { background: #8C1C21; color: #fff; }
+  .webbar button.w { background: #1FA855; border-color: #1FA855; color: #fff; }
+  .webbar button.w.busy { opacity: .6; }
   .phone .webbar { padding: 18px 22px; }
-  .phone .webbar button { font-size: 32px; padding: 18px 32px; border-width: 3px; }
+  .phone .webbar button { font-size: 28px; padding: 16px 24px; border-width: 3px; }
+  .webbar button { white-space: nowrap; }
+  .phone .webbar .right { gap: 12px; }
+  .pdfgen .sheet { min-height: calc(297mm - 18mm - 10px) !important; } /* one page, never a blank 2nd one */
   @media print { .webbar { display: none !important; } }
 </style>
 <script>
@@ -80,13 +112,71 @@ function webBar(appUrl: string) {
     // still here (the browser kept the page open): go back, or straight to the app
     setTimeout(function () { if (history.length > 1) history.back(); else location.href = ${JSON.stringify(appUrl)}; }, 300);
   }
+
+  // ---- 📤 WhatsApp (Android only) ----
+  var NAME = ${JSON.stringify(fileName)}, L = ${JSON.stringify(L)}, LIB = ${JSON.stringify(lib)};
+  var pdfFile = null, making = null;
+  function canShareFiles() {
+    try {
+      return /Android/i.test(navigator.userAgent) && !!navigator.share && !!navigator.canShare &&
+        navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] });
+    } catch (e) { return false; }
+  }
+  function waBtn(label, busy) { var b = document.getElementById('wa'); b.textContent = label; b.classList.toggle('busy', !!busy); }
+  function loadLib() {
+    return new Promise(function (ok, bad) {
+      if (window.html2pdf) return ok();
+      var s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = bad; document.head.appendChild(s);
+    });
+  }
+  function makePdf() {
+    if (making) return making;
+    making = loadLib().then(function () {
+      document.documentElement.classList.add('pdfgen');
+      return window.html2pdf().set({
+        margin: 0,
+        filename: NAME + '.pdf',
+        image: { type: 'jpeg', quality: 0.92 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+        pagebreak: { mode: ['css'], avoid: ['.keep', 'tr'] }
+      }).from(document.querySelector('.sheet')).outputPdf('blob');
+    }).then(function (blob) {
+      document.documentElement.classList.remove('pdfgen');
+      pdfFile = new File([blob], NAME + '.pdf', { type: 'application/pdf' });
+      waBtn(L.ready);
+      return pdfFile;
+    }, function (e) {
+      document.documentElement.classList.remove('pdfgen');
+      making = null; waBtn(L.share);
+      throw e;
+    });
+    return making;
+  }
+  function sharePdf() {
+    if (!pdfFile) { // not ready yet: finish it, then one more tap sends it (Android wants a fresh tap to share)
+      waBtn(L.preparing, true);
+      makePdf().catch(function () { alert(L.failed); });
+      return;
+    }
+    navigator.share({ files: [pdfFile], title: NAME }).catch(function (e) {
+      if (e && e.name === 'AbortError') return; // closed the share sheet
+      var a = document.createElement('a'); // sharing refused: download the PDF instead
+      a.href = URL.createObjectURL(pdfFile); a.download = NAME + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+  if (canShareFiles()) {
+    document.getElementById('wa').style.display = '';
+    waBtn(L.preparing, true);
+    setTimeout(function () { makePdf().catch(function () {}); }, 700); // ready before the tap
+  }
 </script>`;
 }
 
 export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, payments: OrderPayment[] = [], opts: SheetOptions = {}) {
   const shown = opts.factory ? (order.items ?? []).filter((i) => opts.factory!.itemIds.includes(i.id)) : (order.items ?? []);
   const paths = shown.flatMap((i) => i.photos);
-  const photos = await inlinePhotos(paths);
+  const [photos, lib] = await Promise.all([inlinePhotos(paths), androidPdfLib()]);
   const html = orderSheetHtml(order, priv, photos, payments.reduce((s, p) => s + p.amount, 0), opts);
 
   if (Platform.OS === 'web') {
@@ -96,10 +186,11 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
     // Safari / Chrome name the saved PDF after the page title: "RD-0002 Abed kassem"
     const name = pdfName(order, opts);
     const titled = html.replace('<head>', `<head><title>${name.replace(/[<>&"]/g, '')}</title>`);
-    w.document.write(titled.replace('<body>', '<body>' + webBar(window.location.href)));
+    w.document.write(titled.replace('<body>', () => '<body>' + webBar(window.location.href, name, lib))); // a function: the library is full of $ signs
     w.document.close();
     w.document.title = name;
-    setTimeout(() => w.print(), 400);
+    // Android: no print dialog on top (it would hide the 📤 WhatsApp button); everyone else: print right away
+    if (!/Android/i.test(navigator.userAgent)) setTimeout(() => w.print(), 400);
     return;
   }
   const { uri: tmp } = await Print.printToFileAsync({ html, width: 595, height: 842 });
