@@ -1,12 +1,10 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { cachedFactories, fetchFactories } from '@/lib/api';
 import { money, num } from '@/lib/format';
 import { pickPhotos } from '@/lib/photos';
 import { C, R } from '@/lib/theme';
-import type { DraftItem, DraftOrder, Factory } from '@/lib/types';
-import { FactoryField } from './FactoryPicker';
+import type { DraftItem, DraftOrder } from '@/lib/types';
 import { Banner, Btn, Chips, Field, Photo, Section, usePhotoUrls } from './ui';
 import { say } from '@/lib/dialog';
 import { t } from '@/lib/i18n';
@@ -64,12 +62,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
   const [d, setD] = useState<DraftOrder>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const [factories, setFactories] = useState<Factory[]>(cachedFactories);
-  useEffect(() => {
-    fetchFactories()
-      .then(setFactories)
-      .catch(() => {}); // offline: the cached list is used
-  }, []);
   const saved = useRef(false);
 
   // autosave every change (half a second after typing stops)
@@ -139,8 +131,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
     if (!d.items.length) return fail(t('Add at least one item.'));
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
-    const noFactory = d.items.findIndex((i) => !factories.some((f) => f.id === i.factory_id));
-    if (noFactory >= 0) return fail(t('Choose the source factory of item {0}.', [noFactory + 1]));
     if (d.delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.delivery_date)) return fail(t('Delivery date must look like 2026-12-15.'));
     saved.current = true;
     localStorage.removeItem(autosaveKey);
@@ -190,7 +180,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
               key={it.id}
               index={i}
               item={it}
-              factories={factories}
               priceLocked={moneyLocked}
               busy={adding === it.id}
               onChange={(p) => setItem(it.id, p)}
@@ -239,7 +228,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
 function ItemEditor({
   index,
   item,
-  factories,
   priceLocked,
   busy,
   onChange,
@@ -249,7 +237,6 @@ function ItemEditor({
 }: {
   index: number;
   item: DraftItem;
-  factories: Factory[];
   priceLocked?: boolean;
   busy: boolean;
   onChange: (p: Partial<DraftItem>) => void;
@@ -270,7 +257,6 @@ function ItemEditor({
         ) : null}
       </View>
       <Field lines label={t('Name *')} value={item.name} onChangeText={(v) => onChange({ name: v })} placeholder={t('e.g. Perla Salon')} />
-      <FactoryField factories={factories} value={item.factory_id} onChange={(id) => onChange({ factory_id: id })} />
       <View style={st.row3}>
         <View style={{ flex: 1.3 }}>
           <Field label={t('Code')} value={item.code} onChangeText={(v) => onChange({ code: v })} autoCapitalize="characters" placeholder={t('RF-SL-01')} />
