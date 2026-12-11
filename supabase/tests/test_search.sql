@@ -27,3 +27,13 @@ select 'worker: order no' t, count(*) from search_orders('RD-00');
 select 'worker still cannot read phones' t, count(*) from order_private;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e1';
 select 'employee Damour: Karim (Zaatar) hidden' t, count(*) from search_orders('karim');
+-- Arabic names / English typing (and the other way), Arabic digits
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into orders (id, branch_id, client_name, title) values
+  ('11111111-1111-1111-1111-111111111113','rital-damour','منى حدّاد','كنبة'),
+  ('11111111-1111-1111-1111-111111111114','rital-damour','Georges Chahine','Sofa');
+insert into order_private (order_id, client_phone) values ('11111111-1111-1111-1111-111111111113','03 555 777');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select 'sound: ' || q t, (select string_agg(client_name, ', ') from orders where id in (select search_orders(q))) found
+  from unnest(array['mona','haddad','mona haddad','منى','حداد','جورج','شاهين','georges chahine','كنبة','٠٣ ٥٥٥ ٧٧٧','mona karim']) q;
+select 'name_skel' t, name_skel('Mohammed'), name_skel('محمد'), name_skel('Haddad'), name_skel('حدّاد');
