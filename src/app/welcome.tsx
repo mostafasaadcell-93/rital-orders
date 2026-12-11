@@ -59,6 +59,14 @@ export default function Welcome() {
             <Text style={st.roleText}>{t('Check products from all branches as they arrive')}</Text>
           </View>
         </Pressable>
+
+        <Pressable style={({ pressed }) => [st.role, st.worker, pressed && st.pressed]} onPress={() => router.push('/login?role=accountant')}>
+          <Text style={st.emoji}>🧮</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={st.roleTitle}>{t('I’m the Accountant')}</Text>
+            <Text style={st.roleText}>{t('Review the money of all branches')}</Text>
+          </View>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

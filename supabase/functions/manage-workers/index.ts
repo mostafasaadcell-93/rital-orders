@@ -1,7 +1,10 @@
 // Supabase Edge Function: the owner creates / edits / disables WORKER and EMPLOYEE accounts.
-// Both log in with a username + 6-digit PIN. Employees are locked to one branch (branch_id). Behind the scenes each worker is a
+// Workers, employees and the accountant all log in with a username + 6-digit PIN. Employees are locked to one branch (branch_id). Behind the scenes each worker is a
 // Supabase user with the email "<username>@workers.ritalorders.app" (never emailed).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+// accounts the owner manages (the owner account itself is never touched here)
+const TEAM_ROLES = ['worker', 'employee', 'accountant'];
 
 const WORKER_DOMAIN = 'workers.ritalorders.app';
 const cors = {
@@ -53,7 +56,7 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad JSON' }); }
 
-  const role = body.role === 'employee' ? 'employee' : 'worker';
+  const role = body.role === 'employee' ? 'employee' : body.role === 'accountant' ? 'accountant' : 'worker';
   async function branchOk(b: unknown) {
     if (typeof b !== 'string' || !b) return false;
     const { data } = await admin.from('branches').select('id').eq('id', b).maybeSingle();
@@ -95,7 +98,7 @@ Deno.serve(async (req) => {
   if (body.action === 'update') {
     const id = String(body.id ?? '');
     const { data: target } = await admin.from('profiles').select('id, role').eq('id', id).maybeSingle();
-    if (!target || (target.role !== 'worker' && target.role !== 'employee')) return reply(404, { error: 'Account not found' });
+    if (!target || !TEAM_ROLES.includes(target.role)) return reply(404, { error: 'Account not found' });
 
     const patch: Record<string, unknown> = {};
     if (body.full_name !== undefined) {
@@ -131,7 +134,7 @@ Deno.serve(async (req) => {
   if (body.action === 'remove') {
     const id = String(body.id ?? '');
     const { data: target } = await admin.from('profiles').select('id, role, removed_at').eq('id', id).maybeSingle();
-    if (!target || (target.role !== 'worker' && target.role !== 'employee')) return reply(404, { error: 'Account not found' });
+    if (!target || !TEAM_ROLES.includes(target.role)) return reply(404, { error: 'Account not found' });
     if (target.removed_at) return reply(200, { ok: true });
 
     // locked forever + a random password + the username freed (the old email is renamed)

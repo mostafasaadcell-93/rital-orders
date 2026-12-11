@@ -14,7 +14,8 @@ import type { Branch, Profile } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
-type Kind = 'worker' | 'employee';
+type Kind = 'worker' | 'employee' | 'accountant';
+const KIND_LABEL: Record<string, string> = { worker: 'Worker', employee: 'Employee', accountant: 'Accountant' };
 
 export default function Team() {
   const { profile } = useAuth();
@@ -52,6 +53,7 @@ export default function Team() {
   const branchShown = useCallback((id: string | null) => (branchName(id) ? t(branchName(id)) : t('No branch')), [branchName]);
   const employees = useMemo(() => (team ?? []).filter((p) => p.role === 'employee' && !p.removed_at), [team]);
   const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker' && !p.removed_at), [team]);
+  const accountants = useMemo(() => (team ?? []).filter((p) => p.role === 'accountant' && !p.removed_at), [team]);
   const removed = useMemo(() => (team ?? []).filter((p) => !!p.removed_at), [team]);
   const [showRemoved, setShowRemoved] = useState(false);
 
@@ -92,7 +94,7 @@ export default function Team() {
         pin,
       });
       const where = kind === 'employee' ? t('\nBranch: {0}', [branchShown(branchId)]) : '';
-      say(t('{0} added ✅', [kind === 'employee' ? t('Employee') : t('Worker')]), t('Send these to {0}:\n\nUsername: {1}\nPIN: {2}{3}', [name.trim(), u, pin, where]));
+      say(t('{0} added ✅', [t(KIND_LABEL[kind])]), t('Send these to {0}:\n\nUsername: {1}\nPIN: {2}{3}', [name.trim(), u, pin, where]));
       setName('');
       setUsername('');
       setPin(randomPin());
@@ -194,10 +196,15 @@ export default function Team() {
             options={[
               { value: 'worker', label: t('🔧 Worker') },
               { value: 'employee', label: t('🧾 Employee') },
+              { value: 'accountant', label: t('🧮 Accountant') },
             ]}
           />
           <Text style={st.explain}>
-            {kind === 'worker' ? t('Stock team: sees orders from all 3 branches (no prices), switches each product ON when it arrives, and delivers.') : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
+            {kind === 'worker'
+              ? t('Stock team: sees orders from all 3 branches (no prices), switches each product ON when it arrives, and delivers.')
+              : kind === 'accountant'
+                ? t('Looks only: sees the money of all 3 branches (totals, payments, who owes) and ticks ✓ Reviewed. Cannot change anything.')
+                : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
           </Text>
           {kind === 'employee' ? (
             <View style={{ marginBottom: 12 }}>
@@ -209,7 +216,7 @@ export default function Team() {
           <Field label={t('Username')} value={username} onChangeText={(v) => setUsername(v.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" placeholder={t('e.g. ali')} />
           <Field label={t('6-digit PIN')} value={pin} onChangeText={(v) => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
           <Btn
-            title={kind === 'employee' ? t('Add employee') : t('Add worker')}
+            title={kind === 'employee' ? t('Add employee') : kind === 'accountant' ? t('Add accountant') : t('Add worker')}
             onPress={add}
             busy={busy === 'add'}
             disabled={!name.trim() || username.length < 3 || pin.length !== 6 || (kind === 'employee' && !branchId)}
@@ -241,6 +248,9 @@ export default function Team() {
           <Section title={t('Workers ({0})', [workers.length])}>
             {workers.length ? workers.map(person) : <Empty title={t('No workers yet')} />}
           </Section>
+          {accountants.length ? (
+            <Section title={t('Accountant ({0})', [accountants.length])}>{accountants.map(person)}</Section>
+          ) : null}
           {removed.length ? (
             <View style={{ marginTop: 8 }}>
               <Pressable onPress={() => setShowRemoved(!showRemoved)} hitSlop={8}>
@@ -253,7 +263,7 @@ export default function Team() {
                     <View key={p.id} style={st.removedRow}>
                       <Text style={st.removedName}>{p.full_name}</Text>
                       <Text style={st.user}>
-                        {p.role === 'employee' ? t('Employee') : t('Worker')} · {t('removed {0}', [dayOnly(p.removed_at?.slice(0, 10))])}
+                        {t(KIND_LABEL[p.role] ?? 'Worker')} · {t('removed {0}', [dayOnly(p.removed_at?.slice(0, 10))])}
                       </Text>
                     </View>
                   ))

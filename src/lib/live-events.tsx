@@ -119,7 +119,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
   const role = profile?.role;
 
   useEffect(() => {
-    if (!me || !role) return;
+    if (!me || !role || role === 'accountant') return; // the accountant only looks at money
     const ch = supabase
       .channel(`events-${me}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_events' }, async (payload) => {

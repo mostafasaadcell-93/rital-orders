@@ -1,4 +1,4 @@
-export type Role = 'owner' | 'employee' | 'worker';
+export type Role = 'owner' | 'employee' | 'worker' | 'accountant';
 export type OrderStatus = 'pending' | 'in_stock' | 'delivered';
 
 export type Profile = {
@@ -74,6 +74,7 @@ export type OrderPrivate = {
   deposit: number;
   payment_method: string | null;
   currency: string;
+  deposit_reviewed_at?: string | null; // ✓ checked by the accountant
 };
 
 export type OrderEvent = {
@@ -97,6 +98,7 @@ export type OrderPayment = {
   method: string | null;
   note: string | null;
   paid_at: string;
+  reviewed_at?: string | null; // ✓ checked by the accountant
 };
 
 // one line of the owner's Activity page

@@ -165,11 +165,11 @@ export default function OwnerOrder() {
           {priv?.discount ? <Row k={t('Discount')} v={'-' + money(priv.discount, cur)} /> : null}
           {priv?.delivery_fee ? <Row k={t('Delivery')} v={money(priv.delivery_fee, cur)} /> : null}
           <Row k={t('Total')} v={money(tot.total, cur)} strong />
-          <Row k={t('Deposit{0}', [priv?.payment_method ? ` (${t(priv.payment_method)})` : ''])} v={money(priv?.deposit ?? 0, cur)} />
+          <Row k={t('Deposit{0}', [priv?.payment_method ? ` (${t(priv.payment_method)})` : '']) + (priv?.deposit_reviewed_at ? `  ${t('✓ checked')}` : '')} v={money(priv?.deposit ?? 0, cur)} />
           {payments.map((p) => (
             <Row
               key={p.id}
-              k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}`}
+              k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}${p.reviewed_at ? `  ${t('✓ checked')}` : ''}`}
               v={money(p.amount, cur)}
               onLongPress={async () => {
                 if (await confirm(t('Remove this payment?'), t('{0} from {1} will be deleted.', [money(p.amount, cur), when(p.paid_at)]), t('Remove'), true))

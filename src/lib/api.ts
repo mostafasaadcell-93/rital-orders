@@ -290,13 +290,11 @@ export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: 
 
 // ---------- payments (owner only) ----------
 export async function fetchPayments(orderId: string): Promise<OrderPayment[]> {
-  const { data, error } = await supabase
-    .from('order_payments')
-    .select('id, order_id, amount, method, note, paid_at')
-    .eq('order_id', orderId)
-    .order('paid_at', { ascending: true });
+  const q = (cols: string) => supabase.from('order_payments').select(cols).eq('order_id', orderId).order('paid_at', { ascending: true });
+  let { data, error } = await q('id, order_id, amount, method, note, paid_at, reviewed_at');
+  if (error && /reviewed_at/.test(error.message)) ({ data, error } = await q('id, order_id, amount, method, note, paid_at')); // before 0012
   if (error) throw error;
-  return (data ?? []).map((p) => ({ ...p, amount: Number(p.amount) })) as OrderPayment[];
+  return ((data ?? []) as unknown as OrderPayment[]).map((p) => ({ ...p, amount: Number(p.amount) }));
 }
 export async function addPayment(orderId: string, amount: number, method: string | null, note: string | null) {
   const { error } = await supabase.from('order_payments').insert({ order_id: orderId, amount, method, note });
