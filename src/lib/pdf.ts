@@ -43,10 +43,14 @@ async function inlinePhotos(paths: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-// Both PDFs (client + factory) are named after the client: "RD-0002 Abed kassem"
-function pdfName(order: Order, _opts: SheetOptions): string {
+// Named after the client: "RD-0002 Abed kassem". Factory PDF adds the factory: "RD-0002 Abed kassem (Mhmd Assaf)"
+function pdfName(order: Order, opts: SheetOptions): string {
   const who = order.client_name.split('\n')[0].trim();
-  return `${order.order_no ?? 'Order'} ${who}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const factory = opts.factory ? (opts.factory.name || opts.factory.nameAr || '').trim() : '';
+  return `${order.order_no ?? 'Order'} ${who}${factory ? ` (${factory})` : ''}`
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // Web app only: a top bar to go back to the app (the PDF page has no browser buttons on the
@@ -203,7 +207,7 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
   // give the file a real name so WhatsApp shows "RA-0001 Mona Haddad.pdf"
   let uri = tmp;
   try {
-    const safe = pdfName(order, opts).replace(/[^\w\- ]+/g, '').trim() || 'Order';
+    const safe = pdfName(order, opts).replace(/[^\p{L}\p{N}\-() ]+/gu, '').trim() || 'Order'; // Arabic names + (factory) kept
     const named = new File(Paths.cache, `${safe}.pdf`);
     if (named.exists) named.delete();
     await new File(tmp).copy(named);
