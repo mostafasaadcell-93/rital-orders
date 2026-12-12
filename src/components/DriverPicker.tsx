@@ -4,10 +4,11 @@ import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { addDriver, cachedDrivers, fetchDrivers, setOrderDriver } from '@/lib/api';
 import { ask, say } from '@/lib/dialog';
+import { useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import type { Driver, Order } from '@/lib/types';
+import { ownerLike, type Driver, type Order } from '@/lib/types';
 import { Banner, Btn, Field } from './ui';
 
 type Props = { order: Pick<Order, 'id' | 'order_no' | 'driver_id'>; onClose: () => void; onDone: () => void };
@@ -119,9 +120,24 @@ export function DriverPicker({ order, onClose, onDone }: Props) {
 }
 
 // The driver line on an order: "🚚 Ahmad · 📞" + change, or "🚚 Choose a driver"
+// owner / supervisor / 🚚 delivery supervisor choose; everyone else (employees) only sees who it is
 export function DriverLine({ order, onChanged }: { order: Order; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const role = useAuth().profile?.role;
+  const canChoose = ownerLike(role) || role === 'delivery';
   const d = order.driver;
+  if (!canChoose)
+    return d ? (
+      <View style={st.line}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.lineLabel}>{t('🚚 Driver')}</Text>
+          <Text style={st.lineName}>{d.name}</Text>
+        </View>
+        {d.phone ? <Btn title="📞" kind="soft" style={{ paddingHorizontal: 16 }} onPress={() => Linking.openURL(`tel:${d.phone}`)} /> : null}
+      </View>
+    ) : (
+      <Text style={st.lineLabel}>{t('🚚 No driver yet. The delivery supervisor chooses it.')}</Text>
+    );
   return (
     <>
       {d ? (

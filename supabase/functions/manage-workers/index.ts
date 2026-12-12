@@ -4,7 +4,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // accounts the owner manages (the owner account itself is never touched here)
-const TEAM_ROLES = ['worker', 'employee', 'accountant', 'supervisor'];
+const TEAM_ROLES = ['worker', 'employee', 'accountant', 'supervisor', 'delivery'];
 
 const WORKER_DOMAIN = 'workers.ritalorders.app';
 const cors = {
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Bad JSON' }); }
 
-  const role = body.role === 'employee' ? 'employee' : body.role === 'accountant' ? 'accountant' : body.role === 'supervisor' ? 'supervisor' : 'worker';
+  const role = body.role === 'employee' ? 'employee' : body.role === 'accountant' ? 'accountant' : body.role === 'supervisor' ? 'supervisor' : body.role === 'delivery' ? 'delivery' : 'worker';
   async function branchOk(b: unknown) {
     if (typeof b !== 'string' || !b) return false;
     const { data } = await admin.from('branches').select('id').eq('id', b).maybeSingle();

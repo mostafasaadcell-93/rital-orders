@@ -14,6 +14,7 @@ export default function Login() {
   const isEmployee = role === 'employee';
   const isAccountant = role === 'accountant';
   const isSupervisor = role === 'supervisor';
+  const isDelivery = role === 'delivery';
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export default function Login() {
     setBusy(true);
     const email = isOwner ? id.trim().toLowerCase() : workerEmail(id);
     // this page only opens its own kind of account (checked as soon as the account loads)
-    expectRole(isOwner ? 'owner' : isEmployee ? 'employee' : isAccountant ? 'accountant' : isSupervisor ? 'supervisor' : 'worker');
+    expectRole(isOwner ? 'owner' : isEmployee ? 'employee' : isAccountant ? 'accountant' : isSupervisor ? 'supervisor' : isDelivery ? 'delivery' : 'worker');
     const { error } = await supabase.auth.signInWithPassword({ email, password: secret });
     setBusy(false);
     if (error) {
@@ -44,10 +45,10 @@ export default function Login() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: isOwner ? t('Owner login') : isEmployee ? t('Employee login') : isAccountant ? t('Accountant login') : isSupervisor ? t('Supervisor login') : t('Worker login'), headerRight: () => <LangToggle /> }} />
+      <Stack.Screen options={{ title: isOwner ? t('Owner login') : isEmployee ? t('Employee login') : isAccountant ? t('Accountant login') : isSupervisor ? t('Supervisor login') : isDelivery ? t('Delivery supervisor login') : t('Worker login'), headerRight: () => <LangToggle /> }} />
       <ScrollView contentContainerStyle={{ padding: 24 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 26, fontWeight: '800', color: C.ink, marginBottom: 6 }}>
-          {isOwner ? t('Welcome back 👑') : isEmployee ? t('Welcome 🧾') : isAccountant ? t('Welcome 🧮') : isSupervisor ? t('Welcome 🛡️') : t('Ready to work 🔧')}
+          {isOwner ? t('Welcome back 👑') : isEmployee ? t('Welcome 🧾') : isAccountant ? t('Welcome 🧮') : isSupervisor ? t('Welcome 🛡️') : isDelivery ? t('Welcome 🚚') : t('Ready to work 🔧')}
         </Text>
         <Text style={{ color: C.muted, marginBottom: 24, fontSize: 15 }}>
           {isOwner ? t('Log in with your owner email and password.') : t('Log in with the username and 6-digit PIN the owner gave you.')}

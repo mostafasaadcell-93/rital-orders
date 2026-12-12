@@ -15,8 +15,8 @@ import { t } from '@/lib/i18n';
 import { ownerLike } from '@/lib/types';
 
 const randomPin = () => String(Math.floor(100000 + Math.random() * 900000));
-type Kind = 'worker' | 'employee' | 'accountant' | 'supervisor';
-const KIND_LABEL: Record<string, string> = { worker: 'Worker', employee: 'Employee', accountant: 'Accountant', supervisor: 'Supervisor' };
+type Kind = 'worker' | 'employee' | 'accountant' | 'supervisor' | 'delivery';
+const KIND_LABEL: Record<string, string> = { worker: 'Worker', employee: 'Employee', accountant: 'Accountant', supervisor: 'Supervisor', delivery: 'Delivery supervisor' };
 
 export default function Team() {
   const { profile } = useAuth();
@@ -56,6 +56,7 @@ export default function Team() {
   const workers = useMemo(() => (team ?? []).filter((p) => p.role === 'worker' && !p.removed_at), [team]);
   const accountants = useMemo(() => (team ?? []).filter((p) => p.role === 'accountant' && !p.removed_at), [team]);
   const supervisors = useMemo(() => (team ?? []).filter((p) => p.role === 'supervisor' && !p.removed_at), [team]);
+  const dispatchers = useMemo(() => (team ?? []).filter((p) => p.role === 'delivery' && !p.removed_at), [team]);
   const iAmOwner = profile?.role === 'owner'; // only the owner manages supervisors
   const removed = useMemo(() => (team ?? []).filter((p) => !!p.removed_at), [team]);
   const [showRemoved, setShowRemoved] = useState(false);
@@ -213,6 +214,7 @@ export default function Team() {
               { value: 'worker', label: t('🔧 Worker') },
               { value: 'employee', label: t('🧾 Employee') },
               { value: 'accountant', label: t('🧮 Accountant') },
+              { value: 'delivery', label: t('🚚 Delivery supervisor') },
               ...(iAmOwner ? [{ value: 'supervisor' as Kind, label: t('🛡️ Supervisor') }] : []),
             ]}
           />
@@ -223,7 +225,9 @@ export default function Team() {
                 ? t('Looks only: sees the money of all 3 branches (totals, payments, who owes) and ticks ✓ Reviewed. Cannot change anything.')
                 : kind === 'supervisor'
                   ? t('Your assistant: can do everything you can (all branches, prices, payments, team), except managing supervisors and your account.')
-                  : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
+                  : kind === 'delivery'
+                    ? t('Chooses the driver of every order, all 3 branches. Sees products, delivery dates and client address + phone. No prices, cannot change orders.')
+                    : t('Branch staff: creates and follows orders of ONE branch only, with prices and payments. Cannot delete orders or see other branches.')}
           </Text>
           {kind === 'employee' ? (
             <View style={{ marginBottom: 12 }}>
@@ -254,7 +258,9 @@ export default function Team() {
                   ? t('Add accountant')
                   : kind === 'supervisor'
                     ? t('Add supervisor')
-                    : t('Add worker')
+                    : kind === 'delivery'
+                      ? t('Add delivery supervisor')
+                      : t('Add worker')
             }
             onPress={add}
             busy={busy === 'add'}
@@ -286,6 +292,7 @@ export default function Team() {
             )}
           </Section>
           <Section title={t('Workers ({0})', [workers.length])}>{workers.length ? workers.map(person) : <Empty title={t('No workers yet')} />}</Section>
+          {dispatchers.length ? <Section title={t('🚚 Delivery supervisor ({0})', [dispatchers.length])}>{dispatchers.map(person)}</Section> : null}
           {accountants.length ? <Section title={t('Accountant ({0})', [accountants.length])}>{accountants.map(person)}</Section> : null}
           {removed.length ? (
             <View style={{ marginTop: 8 }}>

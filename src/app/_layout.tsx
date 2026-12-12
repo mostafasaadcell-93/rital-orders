@@ -31,6 +31,8 @@ function Gate() {
   const isWorker = !!session && profile?.role === 'worker' && profile.active;
   // the accountant: money only, look only
   const isAccountant = !!session && profile?.role === 'accountant' && profile.active;
+  // 🚚 the delivery supervisor: chooses the drivers, nothing else
+  const isDelivery = !!session && profile?.role === 'delivery' && profile.active;
 
   if (!ready) {
     return (
@@ -54,7 +56,7 @@ function Gate() {
           contentStyle: { backgroundColor: C.bg },
         }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Protected guard={!isManager && !isWorker && !isAccountant}>
+        <Stack.Protected guard={!isManager && !isWorker && !isAccountant && !isDelivery}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ title: t('Log in') }} />
         </Stack.Protected>
@@ -66,6 +68,9 @@ function Gate() {
         </Stack.Protected>
         <Stack.Protected guard={isAccountant}>
           <Stack.Screen name="(accountant)" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={isDelivery}>
+          <Stack.Screen name="(delivery)" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </LiveEventsProvider>

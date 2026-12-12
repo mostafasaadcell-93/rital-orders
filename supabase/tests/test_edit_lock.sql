@@ -49,10 +49,12 @@ do $$ begin
   begin perform request_edit_access('11111111-1111-1111-1111-111111111111'); raise exception 'FAIL: Hadi asked';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: Hadi cannot ask (%)', sqlerrm; end;
 end $$;
--- but he can still choose the driver / write a note (not edits)
+-- (drivers: since 0023 only owner / supervisor / delivery supervisor choose them)
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 insert into drivers (id, name) values ('22222222-2222-2222-2222-222222222222','Ahmad');
 select set_order_driver('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222');
-select 'Hadi set the driver' t, (select count(*) from orders where driver_id is not null);
+select 'owner set the driver' t, (select count(*) from orders where driver_id is not null);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';
 
 -- 40 minutes later
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a'; reset role; update orders set created_at = now() - interval '40 minutes'; set role authenticated;
@@ -66,8 +68,7 @@ do $$ begin
   begin update order_private set client_phone = '1'; raise exception 'FAIL: phone edited';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: client phone locked'; end;
 end $$;
--- still free: driver, notes
-select set_order_driver('11111111-1111-1111-1111-111111111111', null);
+-- still free: notes (drivers are not the employee's job anymore since 0023)
 select add_order_note('11111111-1111-1111-1111-111111111111', 'still free');
 -- the same unchanged save (what the app sends) passes quietly
 update orders set client_name = client_name;

@@ -68,6 +68,14 @@ export default function Welcome() {
           </View>
         </Pressable>
 
+        <Pressable style={({ pressed }) => [st.role, st.worker, pressed && st.pressed]} onPress={() => router.push('/login?role=delivery')}>
+          <Text style={st.emoji}>🚚</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={st.roleTitle}>{t('I’m the Delivery supervisor')}</Text>
+            <Text style={st.roleText}>{t('Choose the driver for every order')}</Text>
+          </View>
+        </Pressable>
+
         <Pressable style={({ pressed }) => [st.role, st.worker, pressed && st.pressed]} onPress={() => router.push('/login?role=accountant')}>
           <Text style={st.emoji}>🧮</Text>
           <View style={{ flex: 1 }}>

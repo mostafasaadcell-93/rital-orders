@@ -11,7 +11,7 @@ import { ask } from '@/lib/dialog';
 import { friendlyError } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { C, R } from '@/lib/theme';
-import type { Order, OrderStatus } from '@/lib/types';
+import { ownerLike, type Order, type OrderStatus } from '@/lib/types';
 import { titleFromItems } from '@/lib/drafts';
 import { receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
@@ -28,6 +28,7 @@ export default function Orders() {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [driverFor, setDriverFor] = useState<Order | null>(null);
+  const canChooseDriver = ownerLike(profile?.role); // + the 🚚 delivery supervisor in his own screen
   const live = useLive(() => (branchId ? fetchBranchOrders(branchId) : Promise.resolve([] as Order[])), [branchId], `owner-${branchId}`);
   const waiting = useOutbox().filter((j) => j.draft.branch_id === branchId);
   const unread = useUnread();
@@ -210,7 +211,7 @@ export default function Orders() {
             cash={cash[o.id]}
             thumb={thumbs[o.items?.[0]?.photos[0] ?? '']}
             onPress={() => router.push(`/order/${o.id}`)}
-            onDriver={() => setDriverFor(o)}
+            onDriver={canChooseDriver ? () => setDriverFor(o) : undefined}
           />
         )}
       />
@@ -222,7 +223,7 @@ export default function Orders() {
   );
 }
 
-function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Money; thumb?: string; onPress: () => void; onDriver: () => void }) {
+function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Money; thumb?: string; onPress: () => void; onDriver?: () => void }) {
   const first = o.items?.[0]?.photos[0];
   const rc = receivedCount(o);
   return (
@@ -266,12 +267,20 @@ function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Mone
               )}
             </View>
           ) : null}
-          {/* 🚚 the driver, right from the list (tap to choose / change) */}
-          <Pressable onPress={onDriver} hitSlop={6} style={[st.driver, !o.driver && st.driverEmpty]}>
-            <Text style={[st.driverTxt, !o.driver && { color: C.wine }]} numberOfLines={1}>
-              {o.driver ? t('🚚 {0}', [o.driver.name]) : t('🚚 Choose driver')}
-            </Text>
-          </Pressable>
+          {/* 🚚 the driver: owner / supervisor tap to choose (emergencies); employees only see it */}
+          {onDriver ? (
+            <Pressable onPress={onDriver} hitSlop={6} style={[st.driver, !o.driver && st.driverEmpty]}>
+              <Text style={[st.driverTxt, !o.driver && { color: C.wine }]} numberOfLines={1}>
+                {o.driver ? t('🚚 {0}', [o.driver.name]) : t('🚚 Choose driver')}
+              </Text>
+            </Pressable>
+          ) : o.status !== 'delivered' || o.driver ? (
+            <View style={[st.driver, !o.driver && { backgroundColor: C.white, borderColor: C.line }]}>
+              <Text style={[st.driverTxt, !o.driver && { color: C.muted }]} numberOfLines={1}>
+                {o.driver ? t('🚚 {0}', [o.driver.name]) : t('🚚 No driver yet')}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     </Card>

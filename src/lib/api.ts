@@ -108,6 +108,31 @@ export function localDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// 🚚 delivery supervisor: every order not delivered yet (all branches, with the driver) + delivered in the last 30 days
+export async function fetchDispatchOrders(): Promise<Order[]> {
+  const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const [open, done] = await Promise.all([
+    withDriver((sel) => supabase.from('orders').select(sel).neq('status', 'delivered').order('created_at', { ascending: true }).limit(1000)),
+    withDriver((sel) =>
+      supabase.from('orders').select(sel).eq('status', 'delivered').gte('delivered_at', since).order('delivered_at', { ascending: false }).limit(300),
+    ),
+  ]);
+  if (open.error) throw open.error;
+  if (done.error) throw done.error;
+  return [...(open.data as unknown as Order[]), ...(done.data as unknown as Order[])].map(sortItems);
+}
+// where to deliver: address + phone only, never prices (0023)
+export type DeliveryInfo = { client_phone: string | null; client_address: string | null };
+export async function fetchDeliveryInfo(ids: string[]): Promise<Record<string, DeliveryInfo>> {
+  const out: Record<string, DeliveryInfo> = {};
+  for (let i = 0; i < ids.length; i += 500) {
+    const { data, error } = await supabase.rpc('delivery_info', { p_ids: ids.slice(i, i + 500) });
+    if (error) return out;
+    for (const r of (data ?? []) as ({ order_id: string } & DeliveryInfo)[]) out[r.order_id] = r;
+  }
+  return out;
+}
+
 // Workers: all 3 branches together. Open + in progress, plus recently delivered.
 // ---------- search (0017): ids of every order that matches, phone included (matched in the database) ----------
 // [] before 0017 is run or offline: the search inside the app still works
@@ -348,10 +373,15 @@ export async function deleteOrder(order: Order) {
 }
 
 // ---------- workers (owner) ----------
-// the owner's team: workers + employees
+// the owner's team: everyone except the owner (workers, employees, accountant, supervisors, delivery supervisor)
 export async function fetchWorkers(): Promise<Profile[]> {
-  const q = (cols: string) => supabase.from('profiles').select(cols).in('role', ['worker', 'employee']).order('full_name');
+  let roles = ['worker', 'employee', 'accountant', 'supervisor', 'delivery'];
+  const q = (cols: string) => supabase.from('profiles').select(cols).in('role', roles).order('full_name');
   let { data, error } = await q('id, full_name, username, role, active, branch_id, removed_at');
+  if (error && /enum|delivery/i.test(error.message)) {
+    roles = roles.filter((r) => r !== 'delivery'); // before 0023 the database doesn't know this role yet
+    ({ data, error } = await q('id, full_name, username, role, active, branch_id, removed_at'));
+  }
   if (error && /removed_at/.test(error.message)) ({ data, error } = await q('id, full_name, username, role, active, branch_id')); // before 0010
   if (error) throw error;
   return data as unknown as Profile[];

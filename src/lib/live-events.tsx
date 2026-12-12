@@ -74,6 +74,20 @@ function workerToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
   return null;
 }
 
+// 🚚 the delivery supervisor: new orders to plan, orders that became ready, changes to the plan
+function deliveryToast(ev: OrderEvent, o: Brief): Omit<Toast, 'id'> | null {
+  const href = `/dispatch/${o.id}`;
+  const where = `${o.branch?.name ? t(o.branch.name) : ''} · ${o.client_name}`;
+  if (ev.kind === 'created') return { icon: '🆕', title: t('New order {0}: choose a driver', [o.order_no ?? '']), body: where, href };
+  if (ev.kind === 'in_stock') return { icon: '📦', title: t('{0} is ready to deliver', [o.order_no]), body: t('All products are in stock. {0}', [where]), href };
+  if (ev.kind === 'edited') return { icon: '✏️', title: t('{0} was edited', [o.order_no]), body: t('Check the delivery date and address.'), href };
+  if (ev.kind === 'delivered') return { icon: '✅', title: t('{0} delivered', [o.order_no]), body: where, href };
+  if (ev.kind === 'delivery_undone' || ev.kind === 'pending') return { icon: '↩️', title: t('{0} is back to Pending', [o.order_no]), body: where, href };
+  if (ev.kind === 'driver_set' || ev.kind === 'driver_removed')
+    return { icon: '🚚', title: t('Driver changed on {0}', [o.order_no]), body: ev.kind === 'driver_set' ? t('Driver: {0}', [ev.note ?? '']) : t('Driver removed'), href };
+  return null;
+}
+
 async function whoName(id: string | null | undefined) {
   if (!id) return t('The worker');
   const { data } = await supabase.from('profiles').select('full_name').eq('id', id).maybeSingle();
@@ -128,7 +142,8 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         if (!ev.order_id || ev.by_user === me) return; // never tell people about their own actions
         const o = await brief(ev.order_id);
         if (!o) return;
-        const toastNow = role === 'worker' ? workerToast(ev, o) : ownerToast(ev, o, await whoName(ev.by_user)); // owners + employees
+        const toastNow =
+          role === 'worker' ? workerToast(ev, o) : role === 'delivery' ? deliveryToast(ev, o) : ownerToast(ev, o, await whoName(ev.by_user)); // owners + employees
         if (toastNow) push(toastNow);
       })
       .subscribe();

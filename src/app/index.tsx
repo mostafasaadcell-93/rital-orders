@@ -9,5 +9,6 @@ export default function Index() {
   if (session && profile?.active && profile.role === 'employee' && profile.branch_id) return <Redirect href="/orders" />;
   if (session && profile?.active && profile.role === 'worker') return <Redirect href="/jobs" />;
   if (session && profile?.active && profile.role === 'accountant') return <Redirect href="/money" />;
+  if (session && profile?.active && profile.role === 'delivery') return <Redirect href="/dispatch" />;
   return <Redirect href="/welcome" />;
 }

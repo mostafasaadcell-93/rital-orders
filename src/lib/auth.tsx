@@ -28,6 +28,7 @@ const WRONG_DOOR: Record<string, string> = {
   worker: 'This is a worker account. Go back and tap "I’m a Worker".',
   accountant: 'This is the accountant account. Go back and tap "I’m the Accountant".',
   supervisor: 'This is a supervisor account. Go back and tap "I’m a Supervisor".',
+  delivery: 'This is the delivery supervisor account. Go back and tap "I’m the Delivery supervisor".',
 };
 
 const Ctx = createContext<AuthState | null>(null);
