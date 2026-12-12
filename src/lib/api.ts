@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { productsTotal } from './format';
 import { BUCKET, PhotoMissing, uploadLocalPhoto } from './photos';
 import { supabase } from './supabase';
 import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState, StockArrival, ArrivalDraftItem } from './types';
@@ -486,8 +487,7 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
   for (const o of orders) {
     const p = privs.get(o.id);
     if (!p) continue;
-    const prices = (p.item_prices ?? {}) as Record<string, number>;
-    const subtotal = (o.items ?? []).reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
+    const subtotal = productsTotal(p as { total?: number | null; item_prices?: Record<string, number> }, o.items ?? []);
     const total = subtotal - Number(p.discount) + Number(p.delivery_fee);
     const paid = Number(p.deposit) + (paidExtra[o.id] ?? 0);
     out[o.id] = { total, paid, balance: Math.round((total - paid) * 100) / 100 };
@@ -522,8 +522,7 @@ export async function countUnread(sinceIso: string, myId: string): Promise<numbe
 }
 
 export function computeMoney(order: Order, priv: OrderPrivate | null, payments: OrderPayment[]): Money & { deposit: number; extra: number } {
-  const prices = priv?.item_prices ?? {};
-  const subtotal = (order.items ?? []).reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
+  const subtotal = productsTotal(priv, order.items ?? []);
   const total = subtotal - (priv?.discount ?? 0) + (priv?.delivery_fee ?? 0);
   const deposit = priv?.deposit ?? 0;
   const extra = payments.reduce((s, p) => s + p.amount, 0);

@@ -103,7 +103,7 @@ export default function OwnerOrder() {
   if (!order) return <Empty title={t('Order not found')} text={t('It may have been deleted.')} />;
 
   const cur = priv?.currency ?? 'USD';
-  const tot = totals(order.items ?? [], priv?.item_prices ?? {}, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
+  const tot = totals(order.items ?? [], priv, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
   const m = computeMoney(order, priv, payments);
   const fullyPaid = m.total > 0 && m.balance <= 0;
 
@@ -166,12 +166,12 @@ export default function OwnerOrder() {
       </Section>
 
       <Section title={t('Items ({0})', [order.items?.length ?? 0])}>
-        <TrackedItems items={order.items ?? []} status={order.status} mode="manager" prices={priv?.item_prices ?? {}} currency={cur} onChanged={reload} />
+        <TrackedItems items={order.items ?? []} status={order.status} mode="manager" onChanged={reload} />
       </Section>
 
       <Section title={t('🔒 Payment')}>
         <Card>
-          <Row k={t('Subtotal')} v={money(tot.subtotal, cur)} />
+          <Row k={t('Total price (all products)')} v={money(tot.subtotal, cur)} />
           {priv?.discount ? <Row k={t('Discount')} v={'-' + money(priv.discount, cur)} /> : null}
           {priv?.delivery_fee ? <Row k={t('Delivery')} v={money(priv.delivery_fee, cur)} /> : null}
           <Row k={t('Total')} v={money(tot.total, cur)} strong />

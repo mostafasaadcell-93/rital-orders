@@ -1,4 +1,5 @@
 import type { DraftOrder, Order, OrderPrivate } from './types';
+import { productsTotal } from './format';
 
 // Server order -> editable form
 export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
@@ -15,6 +16,7 @@ export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
     owner_notes: p?.owner_notes ?? '',
     delivery_date: o.delivery_date ?? '',
     payment_method: p?.payment_method ?? '',
+    total: p ? s(productsTotal(p, o.items ?? [])) : '',
     discount: s(p?.discount),
     delivery_fee: s(p?.delivery_fee),
     deposit: s(p?.deposit),
@@ -26,7 +28,6 @@ export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
       dimensions: it.dimensions ?? '',
       custom_notes: it.custom_notes ?? '',
       qty: String(it.qty),
-      unit_price: s(p?.item_prices?.[it.id]),
       factory_id: it.factory_id ?? '',
       photos: it.photos.map((path) => ({ path })),
     })),

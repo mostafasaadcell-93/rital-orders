@@ -182,7 +182,7 @@ async function syncOne(orderId: string) {
     client_phone: d.client_phone.trim() || null,
     client_address: d.client_address.trim() || null,
     owner_notes: d.owner_notes.trim() || null,
-    item_prices: Object.fromEntries(d.items.map((it) => [it.id, num(it.unit_price)])),
+    total: num(d.total ?? ''), // ONE price for all the products
     discount: num(d.discount),
     delivery_fee: num(d.delivery_fee),
     deposit: num(d.deposit),

@@ -82,12 +82,23 @@ export function money(n: number, currency = 'USD'): string {
 
 export function totals(
   items: { id: string; qty: number }[],
-  prices: Record<string, number>,
+  priv: { total?: number | null; item_prices?: Record<string, number> | null } | null | undefined,
   discount: number,
   deliveryFee: number,
   deposit: number,
 ) {
-  const subtotal = items.reduce((s, it) => s + it.qty * (prices[it.id] ?? 0), 0);
+  const subtotal = productsTotal(priv, items);
   const total = subtotal - discount + deliveryFee;
   return { subtotal, total, balance: total - deposit };
+}
+
+// the price of all the products: the ONE total typed when creating the order (since 0024),
+// or, for old orders, the per-product prices added up
+export function productsTotal(
+  priv: { total?: number | string | null; item_prices?: Record<string, number> | null } | null | undefined,
+  items: { id: string; qty: number }[],
+): number {
+  if (priv?.total !== null && priv?.total !== undefined && priv.total !== '') return Number(priv.total);
+  const prices = priv?.item_prices ?? {};
+  return items.reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
 }

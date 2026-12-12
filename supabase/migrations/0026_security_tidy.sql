@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0022: tidy-up from Supabase's security / performance checker (no behaviour change for the app)
+-- 0026 (was 0022): tidy-up from Supabase's security / performance checker (no behaviour change for the app)
 --   1. nobody who is NOT signed in can call any of our database functions
 --      (they returned "false"/nothing anyway, now they can't be called at all);
 --      trigger functions can't be called by anyone directly

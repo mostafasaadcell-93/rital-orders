@@ -140,14 +140,13 @@ export function orderSheetHtml(
   const brand = order.branch?.brand || theme.brand;
   const fac = opts.factory;
   const items = fac ? (order.items ?? []).filter((i) => fac.itemIds.includes(i.id)) : (order.items ?? []);
-  const prices = priv?.item_prices ?? {};
   const cur = priv?.currency ?? 'USD';
-  const t = totals(items, prices, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
+  // one price for the whole order (no price per product)
+  const t = totals(order.items ?? [], priv, priv?.discount ?? 0, priv?.delivery_fee ?? 0, priv?.deposit ?? 0);
 
   const rows = items
     .map((it, i) => {
       const pics = it.photos.map((ph) => photos[ph]).filter(Boolean); // every photo of the product
-      const unit = prices[it.id] ?? 0;
       const details = [
         it.code && `<span class="k">Code</span> ${esc(it.code)}`,
         it.color && `<span class="k">Color</span> ${escLines(it.color)}`,
@@ -162,8 +161,6 @@ export function orderSheetHtml(
           pics.length ? `<div class="pics">${pics.map((src) => `<img src="${src}">`).join('')}</div>` : ''
         }</div></td>
         <td class="c">${it.qty}</td>
-        ${fac ? '' : `<td class="r">${money(unit, cur)}</td>
-        <td class="r"><b>${money(unit * it.qty, cur)}</b></td>`}
       </tr>`;
     })
     .join('');
@@ -242,7 +239,7 @@ export function orderSheetHtml(
   }
 
   <table class="items">
-    <thead><tr><th>#</th><th>Item</th><th style="text-align:center">Qty</th>${fac ? '' : '<th class="r">Unit</th><th class="r">Total</th>'}</tr></thead>
+    <thead><tr><th>#</th><th>Item</th><th style="text-align:center">Qty</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${fac ? 3 : 5}">No items</td></tr>`}</tbody>
   </table>
 
@@ -260,7 +257,7 @@ export function orderSheetHtml(
       The balance is due on delivery.
     </div>
     <table class="tot">
-      ${line('Subtotal', money(t.subtotal, cur))}
+      ${line('Total price', money(t.subtotal, cur))}
       ${priv?.discount ? line('Discount', '-' + money(priv.discount, cur)) : ''}
       ${priv?.delivery_fee ? line('Delivery', money(priv.delivery_fee, cur)) : ''}
       ${line('Total', money(t.total, cur), 'big')}

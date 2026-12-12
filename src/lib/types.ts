@@ -70,7 +70,8 @@ export type OrderPrivate = {
   client_phone: string | null;
   client_address: string | null;
   owner_notes: string | null;
-  item_prices: Record<string, number>;
+  total?: number | null; // ONE price for all the products (0024)
+  item_prices: Record<string, number>; // old orders only: price per product
   discount: number;
   delivery_fee: number;
   deposit: number;
@@ -119,7 +120,7 @@ export type DraftItem = {
   dimensions: string;
   custom_notes: string;
   qty: string;
-  unit_price: string;
+  unit_price?: string; // old drafts only (no price per product anymore)
   factory_id: string; // '' = not chosen yet (required before saving)
   photos: PhotoRef[];
 };
@@ -136,6 +137,7 @@ export type DraftOrder = {
   owner_notes: string;
   delivery_date: string; // YYYY-MM-DD or ''
   payment_method: string;
+  total?: string; // the price of all the products together
   discount: string;
   delivery_fee: string;
   deposit: string;

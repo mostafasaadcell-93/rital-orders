@@ -17,7 +17,6 @@ export const newItem = (): DraftItem => ({
   dimensions: '',
   custom_notes: '',
   qty: '1',
-  unit_price: '',
   factory_id: '',
   photos: [],
 });
@@ -82,7 +81,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
     setD((x) => ({ ...x, items: x.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
 
   const tot = useMemo(() => {
-    const subtotal = d.items.reduce((s, it) => s + Math.max(1, num(it.qty)) * num(it.unit_price), 0);
+    const subtotal = num(d.total ?? '');
     const total = subtotal - num(d.discount) + num(d.delivery_fee);
     return { subtotal, total, balance: total - num(d.deposit) };
   }, [d]);
@@ -131,6 +130,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
     if (!d.items.length) return fail(t('Add at least one item.'));
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
+    if (!(d.total ?? '').trim() && !moneyLocked) return fail(t('Enter the total price of the order.'));
     if (d.delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.delivery_date)) return fail(t('Delivery date must look like 2026-12-15.'));
     saved.current = true;
     localStorage.removeItem(autosaveKey);
@@ -180,7 +180,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
               key={it.id}
               index={i}
               item={it}
-              priceLocked={moneyLocked}
               busy={adding === it.id}
               onChange={(p) => setItem(it.id, p)}
               onRemove={d.items.length > 1 ? () => removeItem(it.id) : undefined}
@@ -193,6 +192,15 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
 
         <Section title={t('🔒 Payment')}>
           {moneyLocked ? <Banner tone="warn" text={t('💰 Prices and money are locked. To change them, tap "Ask for access" and wait for the owner.')} /> : null}
+          <Field
+            label={t('💰 Total price of all the products $ *')}
+            value={d.total ?? ''}
+            onChangeText={(v) => set('total', v)}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            editable={!moneyLocked}
+            style={moneyLocked ? st.locked : undefined}
+          />
           <View style={st.row3}>
             <View style={{ flex: 1 }}>
               <Field label={t('Discount $')} value={d.discount} onChangeText={(v) => set('discount', v)} keyboardType="decimal-pad" placeholder="0" editable={!moneyLocked} style={moneyLocked ? st.locked : undefined} />
@@ -207,7 +215,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
           <Text style={st.smallLabel}>{t('Payment method')}</Text>
           <Chips value={d.payment_method} onChange={(v) => !moneyLocked && set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: t(p) }))} />
           <View style={st.totals}>
-            <Line k={t('Subtotal')} v={money(tot.subtotal)} />
+            <Line k={t('Total price (all products)')} v={money(tot.subtotal)} />
             {num(d.discount) ? <Line k={t('Discount')} v={'-' + money(num(d.discount))} /> : null}
             {num(d.delivery_fee) ? <Line k={t('Delivery')} v={money(num(d.delivery_fee))} /> : null}
             <Line k={t('Total')} v={money(tot.total)} big />
@@ -228,7 +236,6 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
 function ItemEditor({
   index,
   item,
-  priceLocked,
   busy,
   onChange,
   onRemove,
@@ -237,7 +244,6 @@ function ItemEditor({
 }: {
   index: number;
   item: DraftItem;
-  priceLocked?: boolean;
   busy: boolean;
   onChange: (p: Partial<DraftItem>) => void;
   onRemove?: () => void;
@@ -263,17 +269,6 @@ function ItemEditor({
         </View>
         <View style={{ flex: 0.7 }}>
           <Field label={t('Qty')} value={item.qty} onChangeText={(v) => onChange({ qty: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Field
-            label={t('🔒 Unit $')}
-            value={item.unit_price}
-            onChangeText={(v) => onChange({ unit_price: v })}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            editable={!priceLocked}
-            style={priceLocked ? st.locked : undefined}
-          />
         </View>
       </View>
       <Field lines label={t('Color / fabric')} value={item.color} onChangeText={(v) => onChange({ color: v })} placeholder={t('e.g. Beige velvet')} />

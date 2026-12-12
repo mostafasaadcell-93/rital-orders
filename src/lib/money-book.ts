@@ -4,6 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { t } from './i18n';
 import { fetchAllRows } from './api';
+import { productsTotal } from './format';
 import { supabase } from './supabase';
 
 export type BookOrder = {
@@ -54,7 +55,7 @@ export async function fetchMoneyBook(): Promise<{ orders: BookOrder[]; rows: Boo
     fetchAllRows((a, b) =>
       supabase
         .from('order_private')
-        .select('order_id, item_prices, discount, delivery_fee, deposit, payment_method, deposit_reviewed_at, reviewer:profiles!order_private_deposit_reviewed_by_fkey(full_name)')
+        .select('order_id, total, item_prices, discount, delivery_fee, deposit, payment_method, deposit_reviewed_at, reviewer:profiles!order_private_deposit_reviewed_by_fkey(full_name)')
         .order('order_id')
         .range(a, b),
     ),
@@ -73,6 +74,7 @@ export async function fetchMoneyBook(): Promise<{ orders: BookOrder[]; rows: Boo
 
   type PrivRow = {
     order_id: string;
+    total: number | null;
     item_prices: Record<string, number> | null;
     discount: number;
     delivery_fee: number;
@@ -105,8 +107,7 @@ export async function fetchMoneyBook(): Promise<{ orders: BookOrder[]; rows: Boo
   const byId = new Map<string, BookOrder>();
   for (const r of o.data as unknown as OrdRow[]) {
     const p = privs.get(r.id);
-    const prices = p?.item_prices ?? {};
-    const subtotal = (r.items ?? []).reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
+    const subtotal = productsTotal(p, r.items ?? []);
     const total = subtotal - Number(p?.discount ?? 0) + Number(p?.delivery_fee ?? 0);
     const deposit = Number(p?.deposit ?? 0);
     const paid = deposit + (paidExtra[r.id] ?? 0);
