@@ -5,7 +5,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View 
 import { AccountantTabs } from '@/components/AccountantTabs';
 import { LangToggle } from '@/components/Lang';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
-import { Banner, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
+import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { fetchWorkerOrders, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dayLabel, when } from '@/lib/format';
@@ -89,6 +89,7 @@ export default function StockWatch() {
           <>
             <AccountantTabs active="stock" />
             <Text style={st.sub}>{t('Look only: what the stock team is doing, live. Products received from the factories, problems and deliveries.')}</Text>
+            <Btn title={t('📥 Warehouse arrivals (no client)')} kind="soft" style={{ marginBottom: 10 }} onPress={() => router.push('/wh')} />
             {problems ? <Banner tone="warn" text={tn(problems, '⚠️ 1 open order has a problem reported', '⚠️ {0} open orders have a problem reported')} /> : null}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <Chips

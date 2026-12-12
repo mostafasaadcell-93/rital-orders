@@ -161,6 +161,29 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
     };
   }, [me, role, push]);
 
+  // 📥 warehouse arrivals: the owner / supervisor hear about new ones
+  useEffect(() => {
+    if (!me || !ownerLike(role)) return;
+    const ch = supabase
+      .channel(`arrivals-${me}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stock_arrivals' }, async (payload) => {
+        const r = payload.new as { id: string; arrival_no: string; received_by: string | null; factory_id: string | null };
+        setTick((n) => n + 1);
+        if (r.received_by === me) return;
+        const { data: f } = await supabase.from('factories').select('name').eq('id', r.factory_id ?? '').maybeSingle();
+        push({
+          icon: '📥',
+          title: t('New in the warehouse: {0}', [r.arrival_no]),
+          body: t('{0} · from {1}', [await whoName(r.received_by ?? ''), (f?.name as string | undefined) ?? '—']),
+          href: `/warehouse/${r.id}`,
+        });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [me, role, push]);
+
   // the accountant's reports: only the owner and the supervisor hear about them
   useEffect(() => {
     if (!me || !ownerLike(role)) return;

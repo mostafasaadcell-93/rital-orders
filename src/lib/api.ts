@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { BUCKET } from './photos';
+import { BUCKET, PhotoMissing, uploadLocalPhoto } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState } from './types';
+import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState, StockArrival, ArrivalDraftItem } from './types';
 import { t } from './i18n';
 
 const ORDER_SELECT =
@@ -523,5 +523,51 @@ export async function countFactorySends(): Promise<Record<string, number>> {
 }
 export async function recordFactorySend(orderId: string, factoryId: string, itemIds: string[]) {
   const { error } = await supabase.from('factory_sends').insert({ order_id: orderId, factory_id: factoryId, item_ids: itemIds });
+  if (error) throw error;
+}
+
+// ---------- 📥 Warehouse arrivals (0018) ----------
+const ARRIVAL_SELECT =
+  'id, arrival_no, factory_id, notes, received_at, edited_at, factory:factories(name, name_ar), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position)';
+const sortArrival = (a: StockArrival) => ({ ...a, items: [...(a.items ?? [])].sort((x, y) => x.position - y.position) });
+
+export async function fetchArrivals(factoryId?: string): Promise<StockArrival[]> {
+  let q = supabase.from('stock_arrivals').select(ARRIVAL_SELECT).order('received_at', { ascending: false }).limit(300);
+  if (factoryId) q = q.eq('factory_id', factoryId);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data as unknown as StockArrival[]).map(sortArrival);
+}
+export async function fetchArrival(id: string): Promise<StockArrival> {
+  const { data, error } = await supabase.from('stock_arrivals').select(ARRIVAL_SELECT).eq('id', id).single();
+  if (error) throw error;
+  return sortArrival(data as unknown as StockArrival);
+}
+// uploads the new photos (arrivals/<folder>/...), then saves everything in one go. Needs internet.
+export async function saveArrival(
+  a: { id: string | null; factoryId: string; notes: string; items: ArrivalDraftItem[] },
+  folder: string,
+): Promise<string> {
+  const items = [];
+  for (const it of a.items) {
+    const photos: string[] = [];
+    for (const p of it.photos) {
+      if (p.path) photos.push(p.path);
+      else if (p.localUri) {
+        try {
+          photos.push(await uploadLocalPhoto(p.localUri, `arrivals/${folder}`));
+        } catch (e) {
+          if (!(e instanceof PhotoMissing)) throw e; // a photo the phone lost: skipped
+        }
+      }
+    }
+    items.push({ id: it.id, name: it.name, qty: Number(it.qty) || 1, color: it.color, dimensions: it.dimensions, notes: it.notes, photos });
+  }
+  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_notes: a.notes, p_items: items });
+  if (error) throw error;
+  return data as string;
+}
+export async function deleteArrival(id: string) {
+  const { error } = await supabase.rpc('delete_stock_arrival', { p_id: id });
   if (error) throw error;
 }

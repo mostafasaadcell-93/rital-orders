@@ -55,6 +55,7 @@ export default function Branches() {
         </Pressable>
       ))}
       <View style={{ marginTop: 24, gap: 10 }}>
+        <Btn title={t('📥 Warehouse arrivals (no client)')} kind="soft" onPress={() => router.push('/warehouse')} />
         <Btn title={t('🔔 Activity (all branches)')} kind="ghost" onPress={() => router.push('/activity')} />
         <Btn title={t('🏭 Factories')} kind="ghost" onPress={() => router.push('/factories')} />
         <Btn title={t('👥 Team (workers & employees)')} kind="ghost" onPress={() => router.push('/workers')} />

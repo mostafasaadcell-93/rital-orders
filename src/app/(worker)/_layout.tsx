@@ -16,6 +16,8 @@ export default function WorkerLayout() {
       }}>
       <Stack.Screen name="jobs" options={{ title: t('Stock orders') }} />
       <Stack.Screen name="job/[id]" options={{ title: t('Order') }} />
+      <Stack.Screen name="arrivals" options={{ title: t('📥 Warehouse arrivals') }} />
+      <Stack.Screen name="arrivals/[id]" options={{ title: t('📥 Arrival') }} />
     </Stack>
   );
 }

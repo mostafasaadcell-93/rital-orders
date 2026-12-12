@@ -106,6 +106,7 @@ export default function Jobs() {
         ListHeaderComponent={
           <View style={{ marginBottom: 14, gap: 10 }}>
             {live.error ? <Banner tone="warn" text={t('No internet. Connect to update orders.')} /> : null}
+            <Btn title={t('📥 Warehouse arrivals (no client)')} kind="soft" onPress={() => router.push('/arrivals')} />
             <View style={st.searchWrap}>
               <TextInput
                 value={q}

@@ -109,6 +109,7 @@ export default function FactoryPage() {
       <Stack.Screen options={{ title: factory.name }} />
       {factory.name_ar ? <Text style={st.ar}>{factory.name_ar}</Text> : null}
       {factory.phone ? <Text style={st.phone}>📞 {factory.phone}</Text> : null}
+      <Btn title={t('📥 Warehouse arrivals from this factory')} kind="soft" style={{ marginTop: 10, marginBottom: 6 }} onPress={() => router.push(`/warehouse?factory=${factory.id}`)} />
 
       <Section title={t('PDF history ({0})', [sends.length])}>
         {!sends.length ? <Empty title={t('Nothing sent yet')} text={t('Open an order → 🏭 PDF factory → choose this factory.')} /> : null}

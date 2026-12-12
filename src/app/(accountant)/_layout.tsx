@@ -19,6 +19,8 @@ export default function AccountantLayout() {
       <Stack.Screen name="stock" options={{ title: t('📦 Stock') }} />
       <Stack.Screen name="reports" options={{ title: t('📝 Reports') }} />
       <Stack.Screen name="stock-order/[id]" options={{ title: t('Order') }} />
+      <Stack.Screen name="wh" options={{ title: t('📥 Warehouse arrivals') }} />
+      <Stack.Screen name="wh/[id]" options={{ title: t('📥 Arrival') }} />
     </Stack>
   );
 }

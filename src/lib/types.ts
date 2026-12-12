@@ -203,3 +203,38 @@ export type FactorySend = {
     items: { id: string; name: string }[];
   } | null;
 };
+
+// 📥 Warehouse arrivals (0018): goods from a factory to the warehouse, no client order, no prices
+export type StockArrivalItem = {
+  id: string;
+  name: string;
+  qty: number;
+  color: string | null;
+  dimensions: string | null;
+  notes: string | null;
+  photos: string[];
+  position: number;
+};
+export type StockArrival = {
+  id: string;
+  arrival_no: string;
+  factory_id: string | null;
+  notes: string | null;
+  received_at: string;
+  edited_at: string | null;
+  factory?: { name: string; name_ar: string | null } | null;
+  who?: { full_name: string } | null;
+  editor?: { full_name: string } | null;
+  items?: StockArrivalItem[];
+};
+// the form: photos are either already uploaded (path) or still on the phone (localUri)
+export type ArrivalDraftItem = {
+  key: string;
+  id: string | null;
+  name: string;
+  qty: string;
+  color: string;
+  dimensions: string;
+  notes: string;
+  photos: { path?: string; localUri?: string }[];
+};
