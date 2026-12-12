@@ -163,7 +163,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
 
   // 📥 warehouse arrivals: the owner / supervisor hear about new ones
   useEffect(() => {
-    if (!me || !ownerLike(role)) return;
+    if (!me || !(ownerLike(role) || role === 'employee')) return; // employees: only their branch reaches them
     const ch = supabase
       .channel(`arrivals-${me}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stock_arrivals' }, async (payload) => {

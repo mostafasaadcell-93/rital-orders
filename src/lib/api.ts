@@ -528,7 +528,7 @@ export async function recordFactorySend(orderId: string, factoryId: string, item
 
 // ---------- 📥 Warehouse arrivals (0018) ----------
 const ARRIVAL_SELECT =
-  'id, arrival_no, factory_id, notes, received_at, edited_at, factory:factories(name, name_ar), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position)';
+  'id, arrival_no, factory_id, branch_id, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position)';
 const sortArrival = (a: StockArrival) => ({ ...a, items: [...(a.items ?? [])].sort((x, y) => x.position - y.position) });
 
 export async function fetchArrivals(factoryId?: string): Promise<StockArrival[]> {
@@ -545,7 +545,7 @@ export async function fetchArrival(id: string): Promise<StockArrival> {
 }
 // uploads the new photos (arrivals/<folder>/...), then saves everything in one go. Needs internet.
 export async function saveArrival(
-  a: { id: string | null; factoryId: string; notes: string; items: ArrivalDraftItem[] },
+  a: { id: string | null; factoryId: string; branchId: string; notes: string; items: ArrivalDraftItem[] },
   folder: string,
 ): Promise<string> {
   const items = [];
@@ -563,7 +563,7 @@ export async function saveArrival(
     }
     items.push({ id: it.id, name: it.name, qty: Number(it.qty) || 1, color: it.color, dimensions: it.dimensions, notes: it.notes, photos });
   }
-  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_notes: a.notes, p_items: items });
+  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_branch: a.branchId, p_notes: a.notes, p_items: items });
   if (error) throw error;
   return data as string;
 }

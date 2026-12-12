@@ -699,4 +699,10 @@ export const AR: Record<string, string> = {
   "📦 {0} pieces": "📦 {0} قطع",
   "🔎 Search: product, color, factory, IN-number...": "🔎 ابحث: منتج، لون، معمل، رقم IN...",
   "🗑 Delete this arrival": "🗑 حذف هذا الوارد",
+  "Choose the branch these products are for.": "اختر الفرع الذي هذه المنتجات له.",
+  "Goods that came to the warehouse for your branch, not for a client order.": "بضاعة وصلت إلى المستودع لفرعك، ليست لطلبية زبون.",
+  "No branch chosen": "لم يتم اختيار فرع",
+  "🏬 For which branch? *": "🏬 لأي فرع؟ *",
+  "🏬 Who are these products for?": "🏬 لمن هذه المنتجات؟",
+  "Required: choose the branch before saving.": "إلزامي: اختر الفرع قبل الحفظ.",
 };

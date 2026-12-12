@@ -219,10 +219,12 @@ export type StockArrival = {
   id: string;
   arrival_no: string;
   factory_id: string | null;
+  branch_id: string | null; // who the products are for (0019)
   notes: string | null;
   received_at: string;
   edited_at: string | null;
   factory?: { name: string; name_ar: string | null } | null;
+  branch?: { name: string } | null;
   who?: { full_name: string } | null;
   editor?: { full_name: string } | null;
   items?: StockArrivalItem[];
