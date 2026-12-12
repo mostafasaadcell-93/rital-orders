@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { t } from './i18n';
+import { fetchAllRows } from './api';
 import { supabase } from './supabase';
 
 export type BookOrder = {
@@ -38,25 +39,37 @@ type Prof = { full_name: string } | null;
 const name = (p: Prof | Prof[] | undefined) => (Array.isArray(p) ? p[0]?.full_name : p?.full_name) ?? null;
 
 export async function fetchMoneyBook(): Promise<{ orders: BookOrder[]; rows: BookRow[] }> {
-  const [o, pv, pay] = await Promise.all([
-    supabase
-      .from('orders')
-      .select(
-        'id, order_no, branch_id, client_name, title, status, created_at, branch:branches(name), items:order_items(id, qty), creator:profiles!orders_created_by_fkey(full_name)',
-      )
-      .order('created_at', { ascending: false })
-      .limit(5000),
-    supabase
-      .from('order_private')
-      .select('order_id, item_prices, discount, delivery_fee, deposit, payment_method, deposit_reviewed_at, reviewer:profiles!order_private_deposit_reviewed_by_fkey(full_name)'),
-    supabase
-      .from('order_payments')
-      .select(
-        'id, order_id, amount, method, note, paid_at, reviewed_at, by:profiles!order_payments_by_user_fkey(full_name), reviewer:profiles!order_payments_reviewed_by_fkey(full_name)',
-      )
-      .order('paid_at', { ascending: false }),
+  // every row, page by page (Supabase stops at 1000 per request): the totals are never missing anything
+  const [oRows, pvRows, payRows] = await Promise.all([
+    fetchAllRows((a, b) =>
+      supabase
+        .from('orders')
+        .select(
+          'id, order_no, branch_id, client_name, title, status, created_at, branch:branches(name), items:order_items(id, qty), creator:profiles!orders_created_by_fkey(full_name)',
+        )
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(a, b),
+    ),
+    fetchAllRows((a, b) =>
+      supabase
+        .from('order_private')
+        .select('order_id, item_prices, discount, delivery_fee, deposit, payment_method, deposit_reviewed_at, reviewer:profiles!order_private_deposit_reviewed_by_fkey(full_name)')
+        .order('order_id')
+        .range(a, b),
+    ),
+    fetchAllRows((a, b) =>
+      supabase
+        .from('order_payments')
+        .select(
+          'id, order_id, amount, method, note, paid_at, reviewed_at, by:profiles!order_payments_by_user_fkey(full_name), reviewer:profiles!order_payments_reviewed_by_fkey(full_name)',
+        )
+        .order('paid_at', { ascending: false })
+        .order('id')
+        .range(a, b),
+    ),
   ]);
-  for (const r of [o, pv, pay]) if (r.error) throw r.error;
+  const o = { data: oRows }, pv = { data: pvRows }, pay = { data: payRows };
 
   type PrivRow = {
     order_id: string;

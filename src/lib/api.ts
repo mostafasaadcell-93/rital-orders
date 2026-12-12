@@ -45,13 +45,46 @@ export async function fetchBranches(): Promise<Branch[]> {
   return data as Branch[];
 }
 
+// Supabase gives at most 1000 rows per request: load a whole list page by page, nothing left out.
+// `page(from, to)` must be a query with a stable order (e.g. by id).
+export async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const SIZE = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += SIZE) {
+    const { data, error } = await page(from, from + SIZE - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < SIZE) return out;
+  }
+}
+
 // ---------- orders ----------
+// a branch's list: EVERY open order + the last 300 delivered + any older delivered order that still owes money
+// (so nothing pending or unpaid ever drops out of the list, however many orders the branch has)
 export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
-  const { data, error } = await withDriver((sel) =>
-    supabase.from('orders').select(sel).eq('branch_id', branchId).order('created_at', { ascending: false }).limit(300),
-  );
-  if (error) throw error;
-  return (data as unknown as Order[]).map(sortItems);
+  const [open, done, owingIds] = await Promise.all([
+    withDriver((sel) =>
+      supabase.from('orders').select(sel).eq('branch_id', branchId).neq('status', 'delivered').order('created_at', { ascending: false }).limit(1000),
+    ),
+    withDriver((sel) =>
+      supabase.from('orders').select(sel).eq('branch_id', branchId).eq('status', 'delivered').order('created_at', { ascending: false }).limit(300),
+    ),
+    supabase.rpc('owing_order_ids', { p_branch: branchId }),
+  ]);
+  if (open.error) throw open.error;
+  if (done.error) throw done.error;
+  const list = [...(open.data as unknown as Order[]), ...(done.data as unknown as Order[])];
+  const have = new Set(list.map((o) => o.id));
+  const missing = ((owingIds.error ? [] : owingIds.data) as unknown as (string | { owing_order_ids: string })[])
+    .map((r) => (typeof r === 'string' ? r : r.owing_order_ids))
+    .filter((id) => !have.has(id));
+  for (let i = 0; i < missing.length; i += 100) {
+    const { data, error } = await withDriver((sel) => supabase.from('orders').select(sel).in('id', missing.slice(i, i + 100)));
+    if (!error) list.push(...(data as unknown as Order[]));
+  }
+  return list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map(sortItems);
 }
 
 // 📅 Delivery calendar: orders to deliver between two days (YYYY-MM-DD), plus the late ones
@@ -226,7 +259,7 @@ export async function addOrderNote(orderId: string, message: string) {
 export async function fetchEditState(orderId: string): Promise<EditState | null> {
   const { data, error } = await supabase.rpc('edit_state', { p_order: orderId });
   if (error) {
-    if (/edit_state|schema cache|function/i.test(error.message) && !/NOT_FOUND/.test(error.message)) return null;
+    if ((error as { code?: string }).code === 'PGRST202') return null; // only when the function really doesn't exist
     throw error;
   }
   return data as EditState;
@@ -407,15 +440,18 @@ export async function deletePayment(id: number) {
 // Money per order for one branch: what's owed after deposit + payments
 export type Money = { total: number; paid: number; balance: number };
 export async function fetchBranchMoney(branchId: string, orders: Order[]): Promise<Record<string, Money>> {
-  const [privRes, payRes] = await Promise.all([
-    supabase.from('order_private').select('*, orders!inner(branch_id)').eq('orders.branch_id', branchId),
-    supabase.from('order_payments').select('order_id, amount, orders!inner(branch_id)').eq('orders.branch_id', branchId),
+  // page by page: a branch with thousands of orders still gets every balance right
+  const [privRows, payRows] = await Promise.all([
+    fetchAllRows<Record<string, unknown>>((a, b) =>
+      supabase.from('order_private').select('*, orders!inner(branch_id)').eq('orders.branch_id', branchId).order('order_id').range(a, b),
+    ),
+    fetchAllRows<{ order_id: string; amount: number }>((a, b) =>
+      supabase.from('order_payments').select('id, order_id, amount, orders!inner(branch_id)').eq('orders.branch_id', branchId).order('id').range(a, b),
+    ),
   ]);
-  if (privRes.error) throw privRes.error;
-  if (payRes.error) throw payRes.error;
   const paidExtra: Record<string, number> = {};
-  for (const p of payRes.data ?? []) paidExtra[p.order_id] = (paidExtra[p.order_id] ?? 0) + Number(p.amount);
-  const privs = new Map((privRes.data ?? []).map((p) => [p.order_id as string, p]));
+  for (const p of payRows) paidExtra[p.order_id] = (paidExtra[p.order_id] ?? 0) + Number(p.amount);
+  const privs = new Map(privRows.map((p) => [p.order_id as string, p as { item_prices: unknown; discount: number; delivery_fee: number; deposit: number }]));
   const out: Record<string, Money> = {};
   for (const o of orders) {
     const p = privs.get(o.id);

@@ -2,7 +2,8 @@ import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
-import { cachedBranches, fetchBranchMoney, fetchBranchOrders, useLive, type Money } from '@/lib/api';
+import { cachedBranches, fetchBranchMoney, fetchBranchOrders, fetchOrdersByIds, searchOrderIds, useLive, type Money } from '@/lib/api';
+import { orderMatches } from '@/lib/search';
 import { useAuth } from '@/lib/auth';
 import { money, when } from '@/lib/format';
 import { discardFromOutbox, isNetworkMessage, syncOutbox, useOutbox } from '@/lib/outbox';
@@ -59,14 +60,29 @@ export default function Orders() {
     return c;
   }, [orders, owes, cash]);
 
+  // 🔎 search: everything in the order (Arabic ↔ English names too), and the database for the client's
+  // phone and old orders that are no longer in the list
+  const query = q.trim();
+  const [server, setServer] = useState<{ q: string; ids: string[]; extra: Order[] }>({ q: '', ids: [], extra: [] });
+  useEffect(() => {
+    if (query.length < 2) return;
+    const timer = setTimeout(async () => {
+      const ids = await searchOrderIds(query);
+      const known = new Set(orders.map((o) => o.id));
+      const extra = (await fetchOrdersByIds(ids.filter((id) => !known.has(id)))).filter((o) => o.branch_id === branchId);
+      setServer({ q: query, ids, extra });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [query, orders, branchId]);
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return orders.filter(
+    const hits = new Set(server.q === query ? server.ids : []);
+    const pool = query && server.q === query ? [...orders, ...server.extra] : orders;
+    return pool.filter(
       (o) =>
         (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
-        (!s || `${o.order_no} ${o.client_name} ${o.title} ${o.taker?.full_name ?? ''} ${o.driver?.name ?? ''}`.toLowerCase().includes(s)),
+        (!query || orderMatches(o, query) || hits.has(o.id)),
     );
-  }, [orders, filter, q, owes]);
+  }, [orders, filter, query, owes, server]);
 
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 

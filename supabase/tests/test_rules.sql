@@ -73,7 +73,9 @@ set role authenticated;
 
 -- ===== Ali finishes his steps =====
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
-select 'received' as t, status from mark_received('11111111-1111-1111-1111-111111111111');
+-- since 0008: each product is switched ON; the order goes In Stock by itself
+select set_item_received(id, true) from order_items where order_id = '11111111-1111-1111-1111-111111111111';
+select 'received' as t, status from orders where id = '11111111-1111-1111-1111-111111111111';
 select 'delivered' as t, status from mark_delivered('11111111-1111-1111-1111-111111111111');
 do $$ begin
   begin perform mark_delivered('11111111-1111-1111-1111-111111111111'); raise exception 'FAIL: delivered twice';

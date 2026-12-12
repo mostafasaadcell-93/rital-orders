@@ -207,7 +207,7 @@ export async function shareOrderPdf(order: Order, priv: OrderPrivate | null, pay
   // give the file a real name so WhatsApp shows "RA-0001 Mona Haddad.pdf"
   let uri = tmp;
   try {
-    const safe = pdfName(order, opts).replace(/[^\p{L}\p{N}\-() ]+/gu, '').trim() || 'Order'; // Arabic names + (factory) kept
+    const safe = pdfName(order, opts).trim() || 'Order'; // pdfName already removed the characters a file name can't have
     const named = new File(Paths.cache, `${safe}.pdf`);
     if (named.exists) named.delete();
     await new File(tmp).copy(named);
