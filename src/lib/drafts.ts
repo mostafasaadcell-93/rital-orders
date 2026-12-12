@@ -15,6 +15,7 @@ export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
     notes: o.notes ?? '',
     owner_notes: p?.owner_notes ?? '',
     delivery_date: o.delivery_date ?? '',
+    factory_date: o.factory_date ?? '',
     payment_method: p?.payment_method ?? '',
     total: p ? s(productsTotal(p, o.items ?? [])) : '',
     discount: s(p?.discount),

@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { money, num } from '@/lib/format';
+import { dmyToIso, isoToDmy, maskDmy, money, num } from '@/lib/format';
 import { pickPhotos } from '@/lib/photos';
 import { C, R } from '@/lib/theme';
 import type { DraftItem, DraftOrder } from '@/lib/types';
@@ -32,6 +32,7 @@ export const newDraft = (branchId: string): DraftOrder => ({
   notes: '',
   owner_notes: '',
   delivery_date: '',
+  factory_date: '',
   payment_method: '',
   discount: '',
   delivery_fee: '',
@@ -39,6 +40,40 @@ export const newDraft = (branchId: string): DraftOrder => ({
   items: [newItem()],
   removedPhotos: [],
 });
+
+// a date is fine when empty or a real day (stored YYYY-MM-DD); half-typed text is kept as typed
+const dateOk = (v: string | undefined) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+// day-month-year box: the dashes are typed for you, plus quick buttons
+function DateField({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (v: string) => void }) {
+  const shown = /^\d{4}-\d{2}-\d{2}$/.test(value) ? isoToDmy(value) : value;
+  return (
+    <View>
+      <Field
+        label={label}
+        hint={hint}
+        value={shown}
+        onChangeText={(v) => {
+          const typed = maskDmy(v, shown);
+          onChange(dmyToIso(typed) ?? typed);
+        }}
+        keyboardType="number-pad"
+        maxLength={10}
+        placeholder={t('DD-MM-YYYY')}
+      />
+      <Chips
+        value={'' as string}
+        onChange={(v) => onChange(v === 'clear' ? '' : v)}
+        options={[
+          { value: plusDays(7), label: t('+1 week') },
+          { value: plusDays(14), label: t('+2 weeks') },
+          { value: plusDays(30), label: t('+1 month') },
+          ...(value ? [{ value: 'clear', label: t('✕ Clear') }] : []),
+        ]}
+      />
+    </View>
+  );
+}
 
 const PAYMENTS = ['Cash', 'Whish', 'OMT', 'Card', 'Bank transfer'];
 
@@ -131,7 +166,8 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
     if (!(d.total ?? '').trim() && !moneyLocked) return fail(t('Enter the total price of the order.'));
-    if (d.delivery_date && !/^\d{4}-\d{2}-\d{2}$/.test(d.delivery_date)) return fail(t('Delivery date must look like 2026-12-15.'));
+    if (!dateOk(d.delivery_date)) return fail(t('Client delivery date: type day-month-year, like 15-12-2026.'));
+    if (!dateOk(d.factory_date)) return fail(t('Factory delivery date: type day-month-year, like 15-12-2026.'));
     saved.current = true;
     localStorage.removeItem(autosaveKey);
     onSave(d);
@@ -162,15 +198,17 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
             placeholder={t('Anything the worker should know when packaging')}
             hint={t('Only the team sees this. It is not printed on the client PDF.')}
           />
-          <Field label={t('Delivery date')} value={d.delivery_date} onChangeText={(v) => set('delivery_date', v)} placeholder={t('YYYY-MM-DD')} />
-          <Chips
-            value={'' as string}
+          <DateField
+            label={t('🚚 Client delivery date')}
+            hint={t('When the client gets the order. Never printed on a PDF.')}
+            value={d.delivery_date}
             onChange={(v) => set('delivery_date', v)}
-            options={[
-              { value: plusDays(7), label: t('+1 week') },
-              { value: plusDays(14), label: t('+2 weeks') },
-              { value: plusDays(30), label: t('+1 month') },
-            ]}
+          />
+          <DateField
+            label={t('🏭 Factory delivery date')}
+            hint={t('When the factory brings it to the stock. Never printed on a PDF.')}
+            value={d.factory_date ?? ''}
+            onChange={(v) => set('factory_date', v)}
           />
         </Section>
 

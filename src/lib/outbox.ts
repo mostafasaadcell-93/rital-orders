@@ -142,6 +142,7 @@ async function syncOne(orderId: string) {
     title: titleFromItems(d.items),
     notes: d.notes.trim() || null,
     delivery_date: d.delivery_date || null,
+    factory_date: d.factory_date || null,
   };
   if (!job.orderCreated) {
     const { error } = await supabase.from('orders').insert({ id: d.id, ...orderRow });

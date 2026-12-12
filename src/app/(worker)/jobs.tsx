@@ -186,6 +186,7 @@ export default function Jobs() {
                   <View style={[st.top, { marginTop: 6, justifyContent: 'flex-start', gap: 6, flexWrap: 'wrap' }]}>
                     <BranchTag id={o.branch_id} name={o.branch?.name} />
                     <Tag text={tn(o.items?.length ?? 0, '1 item', '{0} items')} />
+                    {o.factory_date && o.status === 'pending' ? <Tag text={`🏭 ${dayOnly(o.factory_date)}`} /> : null}
                     {o.delivery_date && o.status !== 'delivered' ? <Tag text={`🚚 ${dayOnly(o.delivery_date)}`} /> : null}
                   </View>
                   {o.status !== 'delivered' ? <ReceivedProgress {...rc} compact /> : null}

@@ -88,17 +88,20 @@ export async function fetchBranchOrders(branchId: string): Promise<Order[]> {
   return list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map(sortItems);
 }
 
-// 📅 Delivery calendar: orders to deliver between two days (YYYY-MM-DD), plus the late ones
-// (date passed, not delivered yet). Employees only get their branch (the database decides).
-export async function fetchDeliveries(from: string, to: string): Promise<{ inRange: Order[]; late: Order[] }> {
+// 📅 Calendars: orders whose date falls between two days (YYYY-MM-DD), plus the late ones.
+//   client  = 🚚 client delivery date; late = date passed, not delivered yet
+//   factory = 🏭 factory delivery date; late = date passed, not all products in the stock yet
+// Employees only get their branch (the database decides).
+export type CalendarKind = 'client' | 'factory';
+export async function fetchDeliveries(kind: CalendarKind, from: string, to: string): Promise<{ inRange: Order[]; late: Order[] }> {
   const today = localDay(new Date());
+  const col = kind === 'factory' ? 'factory_date' : 'delivery_date';
   const [a, b] = await Promise.all([
-    withDriver((sel) =>
-      supabase.from('orders').select(sel).gte('delivery_date', from).lte('delivery_date', to).order('delivery_date').limit(1000),
-    ),
-    withDriver((sel) =>
-      supabase.from('orders').select(sel).lt('delivery_date', today).neq('status', 'delivered').order('delivery_date').limit(300),
-    ),
+    withDriver((sel) => supabase.from('orders').select(sel).gte(col, from).lte(col, to).order(col).limit(1000)),
+    withDriver((sel) => {
+      const q = supabase.from('orders').select(sel).lt(col, today);
+      return (kind === 'factory' ? q.eq('status', 'pending') : q.neq('status', 'delivered')).order(col).limit(300);
+    }),
   ]);
   if (a.error) throw a.error;
   if (b.error) throw b.error;

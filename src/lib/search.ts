@@ -65,6 +65,7 @@ function haystack(o: Order): string {
     o.driver?.name,
     STATUS[o.status] ? `${STATUS[o.status].label} ${t(STATUS[o.status].label)}` : o.status,
     o.delivery_date ? dayOnly(o.delivery_date) : null,
+    o.factory_date ? dayOnly(o.factory_date) : null,
   ];
   for (const i of o.items ?? []) {
     parts.push(i.name, i.code, i.color, i.dimensions, i.custom_notes, i.factory?.name, i.factory?.name_ar, i.issue);

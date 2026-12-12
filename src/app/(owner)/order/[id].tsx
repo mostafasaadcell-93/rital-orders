@@ -159,7 +159,8 @@ export default function OwnerOrder() {
         <Card>
           <BranchTag id={order.branch_id} name={order.branch?.name} />
           <Text style={[st.title, { marginTop: 8 }]}>{order.title}</Text>
-          {order.delivery_date ? <Text style={st.line}>{t('🚚 Delivery: {0}', [dayOnly(order.delivery_date)])}</Text> : null}
+          {order.delivery_date ? <Text style={st.line}>{t('🚚 Client delivery: {0}', [dayOnly(order.delivery_date)])}</Text> : null}
+          {order.factory_date ? <Text style={st.line}>{t('🏭 Factory delivery: {0}', [dayOnly(order.factory_date)])}</Text> : null}
           {order.notes ? <Text style={st.line}>📝 {order.notes}</Text> : null}
           {priv?.owner_notes ? <Text style={[st.line, { color: C.wine }]}>🔒 {priv.owner_notes}</Text> : null}
         </Card>

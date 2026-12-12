@@ -1,11 +1,13 @@
-// 📅 Delivery calendar (owner, supervisor, employees): which orders go out on which day.
-// Employees only see their branch (the database decides). Late = the date passed, not delivered yet.
+// 📅 Calendars (owner, supervisor, employees). First a choice, then one of 2 calendars:
+//   🚚 Client calendar  = the client delivery date. Late = date passed, not delivered yet.
+//   🏭 Factory calendar = the factory delivery date. Late = date passed, products not all in the stock yet.
+// Employees only see their branch (the database decides). No date is ever printed on a PDF.
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Card, Chips, Empty, Loading, StatusPill } from '@/components/ui';
-import { cachedBranches, fetchDeliveries, localDay, useLive } from '@/lib/api';
+import { cachedBranches, fetchDeliveries, localDay, useLive, type CalendarKind } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { dayOnly, longDay, monthYear, weekdayShort } from '@/lib/format';
 import { t, tn } from '@/lib/i18n';
@@ -27,29 +29,62 @@ function gridDays(y: number, m: number): string[] {
   });
 }
 
-export default function DeliveryCalendar() {
+export default function Calendars() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ branch?: string; kind?: string }>();
+  if (params.kind === 'client' || params.kind === 'factory') return <DateCalendar kind={params.kind} branchParam={params.branch} />;
+  const open = (kind: CalendarKind) => router.push(`/calendar?kind=${kind}&branch=${params.branch ?? ''}`);
+  return (
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 50 }} contentInsetAdjustmentBehavior="automatic">
+      <Stack.Screen options={{ title: t('📅 Calendars') }} />
+      <Text style={st.pickHead}>{t('Which calendar?')}</Text>
+      <Card onPress={() => open('client')} style={st.pick}>
+        <Text style={st.pickIcon}>🚚</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={st.pickTitle}>{t('Client calendar')}</Text>
+          <Text style={st.pickSub}>{t('Orders by client delivery date: when each client gets the order.')}</Text>
+        </View>
+        <Text style={st.pickArrow}>{'›'}</Text>
+      </Card>
+      <Card onPress={() => open('factory')} style={st.pick}>
+        <Text style={st.pickIcon}>🏭</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={st.pickTitle}>{t('Factory calendar')}</Text>
+          <Text style={st.pickSub}>{t('Orders by factory delivery date: when the factory brings the products to the stock.')}</Text>
+        </View>
+        <Text style={st.pickArrow}>{'›'}</Text>
+      </Card>
+    </ScrollView>
+  );
+}
+
+function DateCalendar({ kind, branchParam }: { kind: CalendarKind; branchParam?: string }) {
   const router = useRouter();
   const { profile } = useAuth();
   const isOwner = ownerLike(profile?.role);
-  const params = useLocalSearchParams<{ branch?: string }>();
+  const factory = kind === 'factory';
+  const dateOf = (o: Order) => (factory ? o.factory_date : o.delivery_date) ?? null;
+  // client: done = delivered · factory: done = every product is in the stock
+  const isDone = (o: Order) => (factory ? o.status !== 'pending' : o.status === 'delivered');
   const today = localDay(new Date());
   const [ym, setYm] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
   const [selected, setSelected] = useState<string | 'late'>(today);
-  const [branch, setBranch] = useState<string>(isOwner ? params.branch || 'all' : 'all');
+  const [branch, setBranch] = useState<string>(isOwner ? branchParam || 'all' : 'all');
 
   const days = useMemo(() => gridDays(ym.y, ym.m), [ym]);
-  const live = useLive(() => fetchDeliveries(days[0], days[41]), [days[0]], `cal-${days[0]}`);
+  const live = useLive(() => fetchDeliveries(kind, days[0], days[41]), [kind, days[0]], `cal-${kind}-${days[0]}`);
 
   const inBranch = (o: Order) => branch === 'all' || o.branch_id === branch;
-  const isLate = (o: Order) => !!o.delivery_date && o.delivery_date < today && o.status !== 'delivered';
+  const isLate = (o: Order) => { const d = dateOf(o); return !!d && d < today && !isDone(o); };
   const byDay = useMemo(() => {
     const m = new Map<string, Order[]>();
     for (const o of live.data?.inRange ?? []) {
-      if (!o.delivery_date || !(branch === 'all' || o.branch_id === branch)) continue;
-      m.set(o.delivery_date, [...(m.get(o.delivery_date) ?? []), o]);
+      const d = factory ? o.factory_date : o.delivery_date;
+      if (!d || !(branch === 'all' || o.branch_id === branch)) continue;
+      m.set(d, [...(m.get(d) ?? []), o]);
     }
     return m;
-  }, [live.data, branch]);
+  }, [live.data, branch, factory]);
   const late = (live.data?.late ?? []).filter(inBranch);
   const monthCount = days.filter((d) => d.startsWith(`${ym.y}-${pad(ym.m + 1)}`)).reduce((n, d) => n + (byDay.get(d)?.length ?? 0), 0);
 
@@ -65,12 +100,16 @@ export default function DeliveryCalendar() {
       contentContainerStyle={{ padding: 16, paddingBottom: 50 }}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}>
-      <Stack.Screen options={{ title: t('📅 Deliveries') }} />
+      <Stack.Screen options={{ title: factory ? t('🏭 Factory calendar') : t('🚚 Client calendar') }} />
       {live.error && !live.data ? <Banner tone="warn" text={t('No internet. Pull down to try again.')} /> : null}
 
       {late.length ? (
         <Pressable onPress={() => setSelected('late')} style={[st.late, selected === 'late' && st.lateOn]}>
-          <Text style={st.lateText}>{tn(late.length, '⚠️ 1 order is late: its delivery date passed and it is not delivered', '⚠️ {0} orders are late: their delivery date passed and they are not delivered')}</Text>
+          <Text style={st.lateText}>
+            {factory
+              ? tn(late.length, '⚠️ 1 order is late from the factory: its date passed and not all products are in the stock', '⚠️ {0} orders are late from the factory: their date passed and not all products are in the stock')
+              : tn(late.length, '⚠️ 1 order is late: its delivery date passed and it is not delivered', '⚠️ {0} orders are late: their delivery date passed and they are not delivered')}
+          </Text>
           <Text style={st.lateLink}>{t('Show')}</Text>
         </Pressable>
       ) : null}
@@ -90,7 +129,7 @@ export default function DeliveryCalendar() {
           </Pressable>
           <View style={{ alignItems: 'center' }}>
             <Text style={st.month}>{monthYear(ym.y, ym.m)}</Text>
-            <Text style={st.monthSub}>{tn(monthCount, '1 delivery this month', '{0} deliveries this month')}</Text>
+            <Text style={st.monthSub}>{factory ? tn(monthCount, '1 order from the factories this month', '{0} orders from the factories this month') : tn(monthCount, '1 delivery this month', '{0} deliveries this month')}</Text>
           </View>
           <Pressable onPress={() => move(1)} hitSlop={12} style={st.arrow}>
             <Text style={st.arrowTxt}>{'›'}</Text>
@@ -108,7 +147,7 @@ export default function DeliveryCalendar() {
             const orders = byDay.get(d) ?? [];
             const inMonth = d.slice(5, 7) === pad(ym.m + 1);
             const anyLate = orders.some(isLate);
-            const allDone = orders.length > 0 && orders.every((o) => o.status === 'delivered');
+            const allDone = orders.length > 0 && orders.every(isDone);
             const on = d === selected;
             return (
               <Pressable key={d} onPress={() => setSelected(d)} style={st.cellWrap} accessibilityLabel={`${dayOnly(d)}: ${orders.length}`}>
@@ -127,8 +166,8 @@ export default function DeliveryCalendar() {
           })}
         </View>
         <View style={st.legendRow}>
-          <Legend style={st.countOpen} text={t('To deliver')} />
-          <Legend style={st.countDone} text={t('Delivered')} />
+          <Legend style={st.countOpen} text={factory ? t('Waiting') : t('To deliver')} />
+          <Legend style={st.countDone} text={factory ? t('In stock') : t('Delivered')} />
           <Legend style={st.countLate} text={t('Late')} />
           <Pressable onPress={goToday} hitSlop={8}>
             <Text style={st.todayBtn}>{t('Today')}</Text>
@@ -142,10 +181,13 @@ export default function DeliveryCalendar() {
       </Text>
       {!live.data && !live.error ? <Loading /> : null}
       {live.data && !list.length ? (
-        <Empty title={t('Nothing to deliver this day')} text={t('Orders show here on the delivery date chosen when creating them.')} />
+        <Empty
+          title={factory ? t('Nothing from the factories this day') : t('Nothing to deliver this day')}
+          text={factory ? t('Orders show here on the factory delivery date chosen when creating them.') : t('Orders show here on the client delivery date chosen when creating them.')}
+        />
       ) : null}
       {list.map((o) => (
-        <DeliveryCard key={o.id} o={o} late={isLate(o)} showDate={selected === 'late'} onPress={() => router.push(`/order/${o.id}`)} />
+        <DeliveryCard key={o.id} o={o} late={isLate(o)} due={selected === 'late' ? dateOf(o) : null} onPress={() => router.push(`/order/${o.id}`)} />
       ))}
     </ScrollView>
   );
@@ -160,7 +202,7 @@ function Legend({ style, text }: { style: object; text: string }) {
   );
 }
 
-function DeliveryCard({ o, late, showDate, onPress }: { o: Order; late: boolean; showDate: boolean; onPress: () => void }) {
+function DeliveryCard({ o, late, due, onPress }: { o: Order; late: boolean; due: string | null; onPress: () => void }) {
   const rc = receivedCount(o);
   return (
     <Card onPress={onPress} style={late ? { borderColor: '#F2C3BC', borderWidth: 1.5 } : undefined}>
@@ -176,13 +218,19 @@ function DeliveryCard({ o, late, showDate, onPress }: { o: Order; late: boolean;
         <BranchTag id={o.branch_id} name={o.branch?.name} />
         {o.driver ? <Text style={st.meta}>{t('🚚 Driver: {0}', [o.driver.name])}</Text> : <Text style={[st.meta, { color: C.danger }]}>{t('🚚 No driver yet')}</Text>}
       </View>
-      {showDate && o.delivery_date ? <Text style={[st.meta, { color: C.danger, marginTop: 6 }]}>{t('Was due {0}', [dayOnly(o.delivery_date)])}</Text> : null}
+      {due ? <Text style={[st.meta, { color: C.danger, marginTop: 6 }]}>{t('Was due {0}', [dayOnly(due)])}</Text> : null}
       {o.status !== 'delivered' ? <ReceivedProgress {...rc} compact /> : null}
     </Card>
   );
 }
 
 const st = StyleSheet.create({
+  pickHead: { fontSize: 17, fontWeight: '800', color: C.ink, marginBottom: 12 },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 20 },
+  pickIcon: { fontSize: 34 },
+  pickTitle: { fontSize: 18, fontWeight: '800', color: C.ink },
+  pickSub: { fontSize: 13, color: C.muted, marginTop: 4, lineHeight: 18 },
+  pickArrow: { fontSize: 28, color: C.wine, fontWeight: '700' },
   late: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FBECEA', borderRadius: R.lg, padding: 12, marginBottom: 12, borderWidth: 1.5, borderColor: '#FBECEA' },
   lateOn: { borderColor: C.danger },
   lateText: { flex: 1, color: C.danger, fontWeight: '700', fontSize: 14, lineHeight: 19 },

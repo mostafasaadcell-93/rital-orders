@@ -45,7 +45,8 @@ export default function Job() {
           </View>
           <Text style={st.title}>{o.title}</Text>
           <Text style={st.client}>{t('👤 Client: {0}', [o.client_name])}</Text>
-          {o.delivery_date ? <Text style={st.line}>{t('🚚 Delivery: {0}', [dayOnly(o.delivery_date)])}</Text> : null}
+          {o.delivery_date ? <Text style={st.line}>{t('🚚 Client delivery: {0}', [dayOnly(o.delivery_date)])}</Text> : null}
+          {o.factory_date ? <Text style={st.line}>{t('🏭 Factory delivery: {0}', [dayOnly(o.factory_date)])}</Text> : null}
           {o.notes ? (
             <View style={st.notes}>
               <Text style={st.notesText}>📝 {o.notes}</Text>

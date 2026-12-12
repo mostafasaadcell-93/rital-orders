@@ -48,7 +48,8 @@ export type Order = {
   client_name: string;
   title: string;
   notes: string | null;
-  delivery_date: string | null;
+  delivery_date: string | null; // 🚚 client delivery date
+  factory_date?: string | null; // 🏭 factory delivery date (0027)
   status: OrderStatus;
   taken_by: string | null;
   taken_at: string | null;
@@ -135,7 +136,8 @@ export type DraftOrder = {
   title: string;
   notes: string;
   owner_notes: string;
-  delivery_date: string; // YYYY-MM-DD or ''
+  delivery_date: string; // 🚚 client delivery date: YYYY-MM-DD, '' or what's half typed
+  factory_date?: string; // 🏭 factory delivery date: same
   payment_method: string;
   total?: string; // the price of all the products together
   discount: string;

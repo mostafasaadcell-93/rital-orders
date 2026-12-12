@@ -102,3 +102,33 @@ export function productsTotal(
   const prices = priv?.item_prices ?? {};
   return items.reduce((s, it) => s + it.qty * Number(prices[it.id] ?? 0), 0);
 }
+
+// ---------- typed dates: DD-MM-YYYY on screen, YYYY-MM-DD in the database ----------
+// "13122026" -> "13-12-2026": the dashes are typed for you. Deleting never gets stuck on a dash.
+export function maskDmy(typed: string, prev = ''): string {
+  const digits = typed
+    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)) // Arabic digits too
+    .replace(/\D/g, '')
+    .slice(0, 8);
+  const deleting = typed.length < prev.length;
+  let out = digits.slice(0, 2);
+  if (digits.length > 2 || (digits.length === 2 && !deleting)) out += '-';
+  out += digits.slice(2, 4);
+  if (digits.length > 4 || (digits.length === 4 && !deleting)) out += '-';
+  out += digits.slice(4, 8);
+  return out;
+}
+// "13-12-2026" -> "2026-12-13", or null if it isn't a real day yet
+export function dmyToIso(s: string): string | null {
+  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(s.trim());
+  if (!m) return null;
+  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(y, mo - 1, d);
+  if (y < 2000 || y > 2100 || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+// "2026-12-13" -> "13-12-2026"
+export function isoToDmy(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '');
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}

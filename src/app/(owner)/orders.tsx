@@ -109,7 +109,7 @@ export default function Orders() {
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginHorizontal: 2 }}>
               <LangToggle compact />
-              <Pressable onPress={() => router.push(`/calendar?branch=${branchId ?? ''}`)} hitSlop={10} accessibilityLabel={t('📅 Deliveries')}>
+              <Pressable onPress={() => router.push(`/calendar?branch=${branchId ?? ''}`)} hitSlop={10} accessibilityLabel={t('📅 Calendars')}>
                 <Text style={st.headBtn}>📅</Text>
               </Pressable>
               <Pressable onPress={() => router.push('/factories')} hitSlop={10}>
