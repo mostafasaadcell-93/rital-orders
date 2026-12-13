@@ -13,6 +13,14 @@ const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]!);
 // same, but Enter (new line) typed in the app stays a new line on the PDF
 const escLines = (s: unknown) => esc(String(s ?? '').trim()).replace(/\r?\n/g, '<br>');
+// a product detail ("Color", "Size"...). One line: next to its label. Several lines: under the label, one per row.
+// Every line keeps its own direction, so Arabic + codes (اللون كله 5222/4) never get shuffled by the English label.
+function field(label: string, value: unknown) {
+  const lines = String(value ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  if (lines.length === 1) return `<div class="f"><span class="k">${label}</span> <bdi>${esc(lines[0])}</bdi></div>`;
+  return `<div class="f"><span class="k">${label}</span>${lines.map((l) => `<div class="ln" dir="auto">${esc(l)}</div>`).join('')}</div>`;
+}
 
 // no delivery date on any PDF (client or factory): it's for the team only (📅 Delivery calendar)
 type HeadCtx = { no: string; date: string; branch: string; title: string };
@@ -148,13 +156,13 @@ export function orderSheetHtml(
     .map((it, i) => {
       const pics = it.photos.map((ph) => photos[ph]).filter(Boolean); // every photo of the product
       const details = [
-        it.code && `<span class="k">Code</span> ${esc(it.code)}`,
-        it.color && `<span class="k">Color</span> ${escLines(it.color)}`,
-        it.dimensions && `<span class="k">Size</span> ${escLines(it.dimensions)}`,
-        it.custom_notes && `<span class="k">Special</span> ${escLines(it.custom_notes)}`,
+        field('Code', it.code),
+        field('Color', it.color),
+        field('Size', it.dimensions),
+        field('Special', it.custom_notes),
       ]
         .filter(Boolean)
-        .join('<br>');
+        .join('');
       return `<tr>
         <td class="n">${i + 1}</td>
         <td class="it"><div class="keep"><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}${
@@ -196,7 +204,8 @@ export function orderSheetHtml(
               background: var(--soft); display: block; break-inside: avoid; }
   .keep { break-inside: avoid; page-break-inside: avoid; display: block; }
   td.it { width: 100%; }
-  td.it b, .det { unicode-bidi: plaintext; text-align: left; }
+  td.it b { unicode-bidi: plaintext; text-align: left; }
+  .det .f + .f { margin-top: 2px; } .det .ln { text-align: left; padding-left: 10px; }
   td.c { text-align: center; width: 40px; } table.items td.r, table.items th.r { text-align: right; white-space: nowrap; }
   table.items th:first-child, table.items td:first-child { padding-left: 10px; }
   table.items th:last-child, table.items td:last-child { padding-right: 12px; }
