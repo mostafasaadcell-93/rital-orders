@@ -169,7 +169,8 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
       makePdf().catch(function () { alert(L.failed); });
       return;
     }
-    navigator.share({ files: [pdfFile], title: NAME }).catch(function (e) {
+    // the file ONLY: WhatsApp on iPhone fails ("Couldn't send message") when a title or text comes with it
+    navigator.share({ files: [pdfFile] }).catch(function (e) {
       if (e && e.name === 'AbortError') return; // closed the share sheet
       var a = document.createElement('a'); // sharing refused: download the PDF instead
       a.href = URL.createObjectURL(pdfFile); a.download = NAME + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
