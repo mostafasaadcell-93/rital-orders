@@ -59,6 +59,7 @@ export type Order = {
   updated_at: string;
   items?: OrderItem[];
   taker?: { full_name: string } | null;
+  seller?: { full_name: string } | null; // who created the order (shown on the factory PDF)
   branch?: Pick<Branch, 'name' | 'phone' | 'brand'> | null;
   driver_id?: string | null;
   driver_set_at?: string | null;

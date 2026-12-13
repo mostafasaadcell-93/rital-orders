@@ -7,7 +7,7 @@ import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEv
 import { t } from './i18n';
 
 const ORDER_SELECT =
-  '*, items:order_items(*, factory:factories(name, name_ar), issuer:profiles!order_items_issue_by_fkey(full_name)), taker:profiles!orders_taken_by_fkey(full_name), branch:branches(name, phone, brand)';
+  '*, items:order_items(*, factory:factories(name, name_ar), issuer:profiles!order_items_issue_by_fkey(full_name)), taker:profiles!orders_taken_by_fkey(full_name), seller:profiles!orders_created_by_fkey(full_name), branch:branches(name, phone, brand)';
 
 // owner / employees also get the order's driver (falls back without it until 0011 is run)
 let driversReady = true;
