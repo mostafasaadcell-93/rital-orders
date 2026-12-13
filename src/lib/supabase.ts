@@ -42,6 +42,13 @@ export function friendlyError(e: unknown): string {
   if (msg.includes('CHOOSE_FACTORY')) return t('Choose the factory it came from.');
   if (msg.includes('NO_PRODUCTS')) return t('Add at least one product.');
   if (msg.includes('PRODUCT_NAME_MISSING')) return t('Every product needs a name.');
+  if (msg.includes('NOT_ENOUGH_LEFT')) return t('Not that many left in the warehouse. Refresh and try again.');
+  if (msg.includes('NOT_YOUR_BRANCH')) return t('You can only send to your own branch and its clients.');
+  if (msg.includes('ORDER_DELIVERED')) return t('That order is already delivered.');
+  if (msg.includes('CHOOSE_ORDER')) return t('Choose the client order.');
+  if (msg.includes('CHOOSE_PRODUCT')) return t('Choose which product of the order this is.');
+  if (msg.includes('QTY_BELOW_SENT')) return t('Some of these were already sent out: the quantity cannot go below that.');
+  if (msg.includes('ALREADY_SENT')) return t('Some of these products were already sent out, so they stay in the history. Undo the send-out first.');
   if (msg.includes('MONEY_LOCKED')) return t('Prices and money are locked. Tap "Ask for access" on the order.');
   if (msg.includes('EDIT_LOCKED')) return t('Editing is closed for this order. Tap "Ask for access" on the order.');
   if (msg.includes('NOT_YOUR_ORDER')) return t('Only the employee who created this order can ask to edit it.');

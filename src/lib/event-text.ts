@@ -27,6 +27,15 @@ export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {
   return {
     icon: base.icon,
     label: product ? `${label}: ${product}` : label,
-    note: (e.kind === 'item_issue' || e.kind === 'note' || e.kind === 'delivery_undone') && e.note ? e.note : null, // the worker's message
+    note: (e.kind === 'item_issue' || e.kind === 'note' || e.kind === 'delivery_undone') && e.note ? e.note : warehouseNote(e.note), // the worker's message
   };
+}
+
+// notes written by ➡️ Send out from the warehouse (0028)
+function warehouseNote(n: string | null | undefined) {
+  if (!n) return null;
+  if (n.startsWith('From the warehouse ')) return t('📥 From the warehouse {0}', [n.slice('From the warehouse '.length)]);
+  if (n === 'Back to the warehouse') return t('📥 Back to the warehouse');
+  if (n === 'Warehouse product taken back') return t('📥 Warehouse product taken back');
+  return null;
 }

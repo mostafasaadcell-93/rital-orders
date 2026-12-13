@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { productsTotal } from './format';
 import { BUCKET, PhotoMissing, uploadLocalPhoto } from './photos';
 import { supabase } from './supabase';
-import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState, StockArrival, ArrivalDraftItem } from './types';
+import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState, StockArrival, ArrivalDraftItem, AvailableItem, SendTarget } from './types';
 import { t } from './i18n';
 
 const ORDER_SELECT =
@@ -596,8 +596,13 @@ export async function recordFactorySend(orderId: string, factoryId: string, item
 
 // ---------- 📥 Warehouse arrivals (0018) ----------
 const ARRIVAL_SELECT =
-  'id, arrival_no, factory_id, branch_id, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position)';
-const sortArrival = (a: StockArrival) => ({ ...a, items: [...(a.items ?? [])].sort((x, y) => x.position - y.position) });
+  'id, arrival_no, factory_id, branch_id, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position, moves:stock_moves(id, qty, kind, to_branch, to_order, order_no, client_name, added, note, at, undone_at, who:profiles!stock_moves_by_user_fkey(full_name), undoer:profiles!stock_moves_undone_by_fkey(full_name), branch:branches(name)))';
+const sortArrival = (a: StockArrival) => ({
+  ...a,
+  items: [...(a.items ?? [])]
+    .sort((x, y) => x.position - y.position)
+    .map((i) => ({ ...i, moves: [...(i.moves ?? [])].sort((x, y) => x.at.localeCompare(y.at)) })),
+});
 
 export async function fetchArrivals(factoryId?: string): Promise<StockArrival[]> {
   let q = supabase.from('stock_arrivals').select(ARRIVAL_SELECT).order('received_at', { ascending: false }).limit(300);
@@ -613,7 +618,7 @@ export async function fetchArrival(id: string): Promise<StockArrival> {
 }
 // uploads the new photos (arrivals/<folder>/...), then saves everything in one go. Needs internet.
 export async function saveArrival(
-  a: { id: string | null; factoryId: string; branchId: string; notes: string; items: ArrivalDraftItem[] },
+  a: { id: string | null; factoryId: string; notes: string; items: ArrivalDraftItem[] },
   folder: string,
 ): Promise<string> {
   const items = [];
@@ -631,11 +636,64 @@ export async function saveArrival(
     }
     items.push({ id: it.id, name: it.name, qty: Number(it.qty) || 1, color: it.color, dimensions: it.dimensions, notes: it.notes, photos });
   }
-  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_branch: a.branchId, p_notes: a.notes, p_items: items });
+  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_branch: null, p_notes: a.notes, p_items: items });
   if (error) throw error;
   return data as string;
 }
 export async function deleteArrival(id: string) {
   const { error } = await supabase.rpc('delete_stock_arrival', { p_id: id });
+  if (error) throw error;
+}
+
+// ---------- 🟡 Available in the warehouse + ➡️ Send out (0028) ----------
+// how many pieces of a product are still in the warehouse
+export const leftOf = (i: { qty: number; moves?: { qty: number; undone_at: string | null }[] }) =>
+  i.qty - (i.moves ?? []).reduce((n, m) => n + (m.undone_at ? 0 : m.qty), 0);
+
+export async function fetchAvailable(): Promise<AvailableItem[]> {
+  const { data, error } = await supabase
+    .from('stock_available')
+    .select('item_id, arrival_id, name, qty, left_qty, color, dimensions, photos, arrival_no, factory_id, received_at')
+    .gt('left_qty', 0)
+    .order('received_at', { ascending: true })
+    .limit(1000);
+  if (error) throw error;
+  return data as AvailableItem[];
+}
+// open orders a product can go to (employees only get their branch: the database decides)
+export async function fetchSendTargets(): Promise<SendTarget[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, order_no, client_name, title, branch_id, status, items:order_items(id, name, qty, received_at, position)')
+    .neq('status', 'delivered')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return (data as unknown as SendTarget[]).map((o) => ({ ...o, items: [...o.items].sort((x, y) => x.position - y.position) }));
+}
+export async function sendStock(a: {
+  itemId: string;
+  qty: number;
+  kind: 'showroom' | 'client';
+  branchId?: string | null;
+  orderId?: string | null;
+  orderItemId?: string | null;
+  add?: boolean;
+  note?: string;
+}) {
+  const { error } = await supabase.rpc('send_stock', {
+    p_item: a.itemId,
+    p_qty: a.qty,
+    p_kind: a.kind,
+    p_branch: a.branchId ?? null,
+    p_order: a.orderId ?? null,
+    p_order_item: a.orderItemId ?? null,
+    p_add: !!a.add,
+    p_note: a.note ?? null,
+  });
+  if (error) throw error;
+}
+export async function undoStockMove(id: number) {
+  const { error } = await supabase.rpc('undo_stock_move', { p_id: id });
   if (error) throw error;
 }

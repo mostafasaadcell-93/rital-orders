@@ -219,12 +219,54 @@ export type StockArrivalItem = {
   notes: string | null;
   photos: string[];
   position: number;
+  moves?: StockMove[];
+};
+// ➡️ one "Send out" of a warehouse product (0028): to a showroom, or to a client order
+export type StockMove = {
+  id: number;
+  qty: number;
+  kind: 'showroom' | 'client';
+  to_branch: string;
+  to_order: string | null;
+  order_no: string | null;
+  client_name: string | null;
+  added: boolean;
+  note: string | null;
+  at: string;
+  undone_at: string | null;
+  who?: { full_name: string } | null;
+  undoer?: { full_name: string } | null;
+  branch?: { name: string } | null;
+};
+// 🟡 a product still waiting in the warehouse
+export type AvailableItem = {
+  item_id: string;
+  arrival_id: string;
+  name: string;
+  qty: number;
+  left_qty: number;
+  color: string | null;
+  dimensions: string | null;
+  photos: string[];
+  arrival_no: string;
+  factory_id: string | null;
+  received_at: string;
+};
+// an open order to send a warehouse product to
+export type SendTarget = {
+  id: string;
+  order_no: string | null;
+  client_name: string;
+  title: string;
+  branch_id: string;
+  status: OrderStatus;
+  items: { id: string; name: string; qty: number; received_at: string | null; position: number }[];
 };
 export type StockArrival = {
   id: string;
   arrival_no: string;
   factory_id: string | null;
-  branch_id: string | null; // who the products are for (0019)
+  branch_id: string | null; // old arrivals only (0019); since 0028 products go out with ➡️ Send out
   notes: string | null;
   received_at: string;
   edited_at: string | null;

@@ -1,11 +1,13 @@
 // 📥 Warehouse arrivals: goods from a factory to the warehouse, NO client order, no prices.
 // The worker (and the owner / supervisor) record and edit them any time. The accountant only looks.
+// Since 0028 an arrival says nothing about where it goes: its products wait as 🟡 Available until someone
+// presses ➡️ Send out (to a showroom, or to a client order). Owner / supervisor / worker can undo a send-out.
 // Used by the worker, owner and accountant screens: `base` is the route of the list ("/arrivals"...).
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { cachedBranches, cachedFactories, deleteArrival, fetchArrival, fetchArrivals, fetchBranches, fetchFactories, saveArrival, useLive } from '@/lib/api';
+import { cachedBranches, cachedFactories, deleteArrival, fetchArrival, fetchArrivals, fetchAvailable, fetchBranches, fetchFactories, fetchSendTargets, leftOf, saveArrival, sendStock, undoStockMove, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ask, say } from '@/lib/dialog';
 import { when } from '@/lib/format';
@@ -14,7 +16,7 @@ import { pickPhotos } from '@/lib/photos';
 import { norm } from '@/lib/search';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import { ownerLike, type ArrivalDraftItem, type Factory, type StockArrival } from '@/lib/types';
+import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type Factory, type SendTarget, type StockArrival, type StockArrivalItem, type StockMove } from '@/lib/types';
 import { FactoryField } from './FactoryPicker';
 import { BranchTag } from './order-bits';
 import { Banner, Btn, Card, Chips, Empty, Field, Loading, Photo, usePhotoUrls } from './ui';
@@ -26,19 +28,32 @@ export function useCanWriteArrivals() {
 const factoryName = (f?: { name: string; name_ar: string | null } | null) =>
   f ? (getLang() === 'ar' ? f.name_ar || f.name : f.name) : t('Factory removed');
 const pieces = (a: StockArrival) => (a.items ?? []).reduce((n, i) => n + i.qty, 0);
+const piecesLeft = (a: StockArrival) => (a.items ?? []).reduce((n, i) => n + leftOf(i), 0);
+// ➡️ who can send stock out: owner / supervisor / worker, and employees (their own branch)
+export function useCanSendStock() {
+  const role = useAuth().profile?.role;
+  return role === 'worker' || role === 'employee' || ownerLike(role);
+}
+// ↩️ who can undo a send-out
+function useCanUndoMove() {
+  const role = useAuth().profile?.role;
+  return role === 'worker' || ownerLike(role);
+}
+const factoryById = (id: string | null) => cachedFactories().find((f) => f.id === id) ?? null;
 const newKey = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 // ---------------- the list ----------------
 export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: string }) {
   const router = useRouter();
   const canWrite = useCanWriteArrivals();
+  // a factory's page shows its arrivals; the main list opens on 🟡 Available
+  const [view, setView] = useState<'available' | 'all'>(factoryId ? 'all' : 'available');
   const live = useLive(() => fetchArrivals(factoryId), [factoryId], `arrivals-${factoryId ?? 'all'}`, 'stock_arrivals');
+  const avail = useLive(() => (factoryId ? Promise.resolve([] as AvailableItem[]) : fetchAvailable()), [factoryId], `available-${factoryId ?? 'all'}`, 'stock_moves');
   const [q, setQ] = useState('');
-  const isEmployee = useAuth().profile?.role === 'employee';
-  const [branch, setBranch] = useState('all');
+  const words = useMemo(() => norm(q).split(' ').filter(Boolean), [q]);
   const list = useMemo(() => {
-    const words = norm(q).split(' ').filter(Boolean);
-    const all = (live.data ?? []).filter((a) => branch === 'all' || a.branch_id === branch);
+    const all = live.data ?? [];
     if (!words.length) return all;
     return all.filter((a) => {
       const h = norm(
@@ -48,7 +63,63 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       );
       return words.every((w) => h.includes(w));
     });
-  }, [live.data, q, branch]);
+  }, [live.data, words]);
+  const available = useMemo(() => {
+    const all = avail.data ?? [];
+    if (!words.length) return all;
+    return all.filter((i) => {
+      const f = factoryById(i.factory_id);
+      const h = norm([i.name, i.color, i.dimensions, i.arrival_no, f?.name, f?.name_ar].filter(Boolean).join(' '));
+      return words.every((w) => h.includes(w));
+    });
+  }, [avail.data, words]);
+  const availPieces = (avail.data ?? []).reduce((n, i) => n + i.left_qty, 0);
+  const showAvail = view === 'available' && !factoryId;
+  const cur = showAvail ? avail : live;
+
+  const header = (
+    <View style={{ gap: 12, marginBottom: 12 }}>
+      <Text style={st.sub}>{t('Goods that came from a factory to the warehouse, not for a client order. When it is time, ➡️ send them out to a showroom or to a client.')}</Text>
+      {canWrite ? <Btn title={t('➕ New arrival')} big onPress={() => router.push(`${base}/new` as never)} /> : null}
+      {!factoryId ? (
+        <Chips
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'available', label: avail.data ? tn(availPieces, '🟡 Available (1)', '🟡 Available ({0})') : t('🟡 Available') },
+            { value: 'all', label: t('📥 All arrivals') },
+          ]}
+        />
+      ) : null}
+      <TextInput
+        value={q}
+        onChangeText={setQ}
+        placeholder={t('🔎 Search: product, color, factory, IN-number...')}
+        placeholderTextColor="#A9A1A0"
+        style={st.search}
+        autoCorrect={false}
+      />
+      {cur.error && !cur.data ? <Banner tone="warn" text={friendlyError(cur.error)} /> : null}
+      {!cur.data && !cur.error ? <Loading /> : null}
+    </View>
+  );
+  const refresh = <RefreshControl refreshing={cur.refreshing} onRefresh={cur.pullToRefresh} tintColor={C.wine} />;
+
+  if (showAvail)
+    return (
+      <FlatList
+        data={available}
+        keyExtractor={(i) => i.item_id}
+        contentContainerStyle={{ padding: 16, paddingBottom: 50 }}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={refresh}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          avail.data ? <Empty title={q ? t('Nothing found') : t('The warehouse is empty')} text={q ? undefined : t('Everything that arrived was sent out.')} /> : undefined
+        }
+        renderItem={({ item: i }) => <AvailableCard i={i} onPress={() => router.push(`${base}/${i.arrival_id}` as never)} />}
+      />
+    );
 
   return (
     <FlatList
@@ -56,39 +127,39 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       keyExtractor={(a) => a.id}
       contentContainerStyle={{ padding: 16, paddingBottom: 50 }}
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
-      ListHeaderComponent={
-        <View style={{ gap: 12, marginBottom: 12 }}>
-          <Text style={st.sub}>
-            {isEmployee
-              ? t('Goods that came to the warehouse for your branch, not for a client order.')
-              : t('Goods that came from a factory to the warehouse, not for a client order. No prices here.')}
-          </Text>
-          {canWrite ? <Btn title={t('➕ New arrival')} big onPress={() => router.push(`${base}/new` as never)} /> : null}
-          <TextInput
-            value={q}
-            onChangeText={setQ}
-            placeholder={t('🔎 Search: product, color, factory, IN-number...')}
-            placeholderTextColor="#A9A1A0"
-            style={st.search}
-            autoCorrect={false}
-          />
-          {!isEmployee ? (
-            <Chips
-              value={branch}
-              onChange={setBranch}
-              options={[{ value: 'all', label: t('All branches') }, ...cachedBranches().map((b) => ({ value: b.id, label: t(b.name) }))]}
-            />
-          ) : null}
-          {live.error && !live.data ? <Banner tone="warn" text={friendlyError(live.error)} /> : null}
-          {!live.data && !live.error ? <Loading /> : null}
-        </View>
-      }
+      refreshControl={refresh}
+      ListHeaderComponent={header}
       ListEmptyComponent={
         live.data ? <Empty title={q ? t('Nothing found') : t('No arrivals yet')} text={q ? undefined : t('When goods come to the warehouse without a client, record them here.')} /> : undefined
       }
       renderItem={({ item: a }) => <ArrivalCard a={a} onPress={() => router.push(`${base}/${a.id}` as never)} />}
     />
+  );
+}
+
+// 🟡 one product waiting in the warehouse
+function AvailableCard({ i, onPress }: { i: AvailableItem; onPress: () => void }) {
+  const urls = usePhotoUrls(i.photos.slice(0, 1));
+  const [now] = useState(() => Date.now());
+  const days = Math.max(0, Math.floor((now - new Date(i.received_at).getTime()) / 86400000));
+  return (
+    <Card onPress={onPress}>
+      <View style={[st.top, { alignItems: 'flex-start' }]}>
+        {i.photos[0] ? <Photo uri={urls[i.photos[0]]} cacheKey={i.photos[0]} size={58} /> : null}
+        <View style={{ flex: 1 }}>
+          <Text style={st.itemName}>{i.name.split('\n')[0]}</Text>
+          {i.color || i.dimensions ? <Text style={st.line}>{[i.color, i.dimensions].filter(Boolean).join(' · ')}</Text> : null}
+          <Text style={st.meta}>
+            🏭 {factoryName(factoryById(i.factory_id))} · {i.arrival_no}
+          </Text>
+          <Text style={st.meta}>{days === 0 ? t('Arrived today') : tn(days, 'In the warehouse for 1 day', 'In the warehouse for {0} days')}</Text>
+        </View>
+        <View style={st.leftBox}>
+          <Text style={st.leftNum}>{i.left_qty}</Text>
+          <Text style={st.leftOf}>{t('of {0}', [i.qty])}</Text>
+        </View>
+      </View>
+    </Card>
   );
 }
 
@@ -104,7 +175,7 @@ function ArrivalCard({ a, onPress }: { a: StockArrival; onPress: () => void }) {
       </View>
       <View style={[st.top, { justifyContent: 'flex-start', marginTop: 4 }]}>
         <Text style={[st.factory, { marginTop: 0, flexShrink: 1 }]}>🏭 {factoryName(a.factory)}</Text>
-        {a.branch_id ? <BranchTag id={a.branch_id} name={a.branch?.name} /> : null}
+        <LeftTag left={piecesLeft(a)} />
       </View>
       <Text style={st.items} numberOfLines={2}>
         {items.map((i) => `${i.name.split('\n')[0]} × ${i.qty}`).join(' · ')}
@@ -146,7 +217,7 @@ export function ArrivalScreen({ id, base }: { id: string; base: string }) {
         </View>
         <Text style={[st.factory, { fontSize: 17 }]}>🏭 {factoryName(a.factory)}</Text>
         <View style={{ flexDirection: 'row', marginTop: 6 }}>
-          {a.branch_id ? <BranchTag id={a.branch_id} name={a.branch?.name} /> : <Text style={[st.meta, { color: C.danger }]}>{t('No branch chosen')}</Text>}
+          <LeftTag left={piecesLeft(a)} />
         </View>
         <Text style={st.meta}>{t('Received {0} by {1}', [when(a.received_at), a.who?.full_name ?? '—'])}</Text>
         {a.edited_at ? <Text style={st.meta}>{t('✏️ Edited {0} by {1}', [when(a.edited_at), a.editor?.full_name ?? '—'])}</Text> : null}
@@ -157,24 +228,13 @@ export function ArrivalScreen({ id, base }: { id: string; base: string }) {
       </Card>
 
       {(a.items ?? []).map((i, k) => (
-        <Card key={i.id}>
-          <View style={st.top}>
-            <Text style={st.itemName}>
-              {k + 1}. {i.name}
-            </Text>
-            <Text style={st.qty}>× {i.qty}</Text>
-          </View>
-          {i.color ? <Text style={st.line}>{t('Color / fabric')}: {i.color}</Text> : null}
-          {i.dimensions ? <Text style={st.line}>{t('Dimensions')}: {i.dimensions}</Text> : null}
-          {i.notes ? <Text style={st.line}>📝 {i.notes}</Text> : null}
-          {i.photos.length ? <ItemPhotos paths={i.photos} /> : null}
-        </Card>
+        <ArrivalItemCard key={i.id} i={i} n={k + 1} onChanged={() => void live.reload()} />
       ))}
 
       {canWrite ? (
         <View style={{ gap: 10, marginTop: 6 }}>
           <Btn title={t('✏️ Edit')} kind="soft" onPress={() => setEditing(true)} />
-          <Btn
+          {(a.items ?? []).some((i) => (i.moves ?? []).length) ? null : <Btn
             title={t('🗑 Delete this arrival')}
             kind="ghost"
             onPress={async () => {
@@ -186,10 +246,281 @@ export function ArrivalScreen({ id, base }: { id: string; base: string }) {
                 say(t('Could not delete'), friendlyError(e));
               }
             }}
-          />
+          />}
         </View>
       ) : null}
     </ScrollView>
+  );
+}
+
+// 🟡 "5 left" / ✅ "All sent out"
+function LeftTag({ left }: { left: number }) {
+  return left > 0 ? (
+    <Text style={[st.pill, { color: '#8A5A00', backgroundColor: '#FFF4D6' }]}>{tn(left, '🟡 1 left in the warehouse', '🟡 {0} left in the warehouse')}</Text>
+  ) : (
+    <Text style={[st.pill, { color: '#1E7A43', backgroundColor: '#E5F6EC' }]}>{t('✅ All sent out')}</Text>
+  );
+}
+
+// one product of an arrival: how many are left, where the others went, ➡️ Send out
+function ArrivalItemCard({ i, n, onChanged }: { i: StockArrivalItem; n: number; onChanged: () => void }) {
+  const canSend = useCanSendStock();
+  const canUndo = useCanUndoMove();
+  const [sending, setSending] = useState(false);
+  const left = leftOf(i);
+  const moves = i.moves ?? [];
+
+  async function undo(m: StockMove) {
+    const where = m.kind === 'showroom' ? t(m.branch?.name ?? m.to_branch) : `${m.order_no ?? ''} · ${m.client_name ?? ''}`;
+    const extra = m.kind === 'client' ? t('The product goes back to ⏳ waiting on that order.') : '';
+    if (!(await ask(t('Undo this send-out?'), `${m.qty} → ${where}\n${t('The pieces come back to the warehouse.')} ${extra}`.trim(), t('↩️ Undo')))) return;
+    try {
+      await undoStockMove(m.id);
+      onChanged();
+    } catch (e) {
+      say(t('Could not undo'), friendlyError(e));
+    }
+  }
+
+  return (
+    <Card>
+      <View style={st.top}>
+        <Text style={st.itemName}>
+          {n}. {i.name}
+        </Text>
+        <Text style={st.qty}>× {i.qty}</Text>
+      </View>
+      {i.color ? <Text style={st.line}>{t('Color / fabric')}: {i.color}</Text> : null}
+      {i.dimensions ? <Text style={st.line}>{t('Dimensions')}: {i.dimensions}</Text> : null}
+      {i.notes ? <Text style={st.line}>📝 {i.notes}</Text> : null}
+      {i.photos.length ? <ItemPhotos paths={i.photos} /> : null}
+
+      <View style={{ flexDirection: 'row', marginTop: 10 }}>
+        <LeftTag left={left} />
+      </View>
+      {moves.length ? (
+        <View style={st.moves}>
+          {moves.map((m) => (
+            <View key={m.id} style={[st.move, m.undone_at ? { opacity: 0.55 } : null]}>
+              <Text style={[st.moveMain, m.undone_at ? { textDecorationLine: 'line-through' } : null]}>
+                {m.kind === 'showroom'
+                  ? t('🏬 {0} → {1} showroom', [m.qty, t(m.branch?.name ?? m.to_branch)])
+                  : t('👤 {0} → {1} · {2}', [m.qty, m.order_no ?? '', m.client_name ?? ''])}
+              </Text>
+              <Text style={st.moveSub}>
+                {t('by {0}', [m.who?.full_name ?? '—'])} · {when(m.at)}
+                {m.added ? ` · ${t('added to the order')}` : ''}
+              </Text>
+              {m.note ? <Text style={st.moveSub}>📝 {m.note}</Text> : null}
+              {m.undone_at ? (
+                <Text style={[st.moveSub, { color: C.danger }]}>{t('↩️ Undone by {0} · {1}', [m.undoer?.full_name ?? '—', when(m.undone_at)])}</Text>
+              ) : canUndo ? (
+                <Pressable onPress={() => undo(m)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+                  <Text style={{ color: C.wine, fontWeight: '700', fontSize: 13 }}>{t('↩️ Undo')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {canSend && left > 0 ? <Btn title={t('➡️ Send out')} big style={{ marginTop: 12 }} onPress={() => setSending(true)} /> : null}
+      {sending ? <SendOutSheet item={i} left={left} onClose={() => setSending(false)} onDone={() => (setSending(false), onChanged())} /> : null}
+    </Card>
+  );
+}
+
+// ➡️ Send out: how many, then 🏬 a showroom or 👤 a client order
+function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem; left: number; onClose: () => void; onDone: () => void }) {
+  const { profile } = useAuth();
+  const isEmployee = profile?.role === 'employee';
+  const myBranch = profile?.branch_id ?? null;
+  const [qty, setQty] = useState(left);
+  const [kind, setKind] = useState<'showroom' | 'client' | null>(null);
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches);
+  useEffect(() => {
+    fetchBranches()
+      .then(setBranches)
+      .catch(() => {});
+  }, []);
+  const showrooms = isEmployee ? branches.filter((b) => b.id === myBranch) : branches;
+  const [branchId, setBranchId] = useState<string>(isEmployee && myBranch ? myBranch : '');
+  const [orders, setOrders] = useState<SendTarget[] | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [order, setOrder] = useState<SendTarget | null>(null);
+  const [pick, setPick] = useState<string>(''); // an order product id, or 'add'
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (kind !== 'client' || orders) return;
+    fetchSendTargets()
+      .then(setOrders)
+      .catch((e) => setLoadErr(friendlyError(e)));
+  }, [kind, orders]);
+
+  const found = useMemo(() => {
+    const words = norm(q).split(' ').filter(Boolean);
+    const all = orders ?? [];
+    const hit = words.length
+      ? all.filter((o) => {
+          const h = norm([o.order_no, o.client_name, o.title, ...o.items.map((x) => x.name)].filter(Boolean).join(' '));
+          return words.every((w) => h.includes(w));
+        })
+      : all;
+    return hit.slice(0, 30);
+  }, [orders, q]);
+
+  const name = item.name.split('\n')[0];
+  const ready = kind === 'showroom' ? !!branchId : kind === 'client' ? !!order && !!pick : false;
+  const target =
+    kind === 'showroom'
+      ? t('{0} showroom', [t(branches.find((b) => b.id === branchId)?.name ?? '')])
+      : order
+        ? `${order.order_no ?? ''} · ${order.client_name}`
+        : '';
+
+  async function send() {
+    setErr(null);
+    setBusy(true);
+    try {
+      await sendStock({
+        itemId: item.id,
+        qty,
+        kind: kind!,
+        branchId: kind === 'showroom' ? branchId : null,
+        orderId: kind === 'client' ? order!.id : null,
+        orderItemId: kind === 'client' && pick !== 'add' ? pick : null,
+        add: kind === 'client' && pick === 'add',
+        note,
+      });
+      onDone();
+    } catch (e) {
+      setErr(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={st.sheetBg}>
+        <View style={st.sheet}>
+          <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+            <Text style={st.askTitle}>{t('➡️ Send out')}</Text>
+            <Text style={[st.askSub, { marginBottom: 14 }]}>{name}</Text>
+
+            <Text style={st.smallLabel}>{tn(left, 'How many? (1 left)', 'How many? ({0} left)')}</Text>
+            <View style={st.stepper}>
+              <Pressable style={st.stepBtn} onPress={() => setQty((n) => Math.max(1, n - 1))} hitSlop={6}>
+                <Text style={st.stepTxt}>−</Text>
+              </Pressable>
+              <Text style={st.stepNum}>{qty}</Text>
+              <Pressable style={st.stepBtn} onPress={() => setQty((n) => Math.min(left, n + 1))} hitSlop={6}>
+                <Text style={st.stepTxt}>+</Text>
+              </Pressable>
+            </View>
+
+            <Text style={[st.smallLabel, { marginTop: 14 }]}>{t('Where to?')}</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+              <Pressable style={[st.kind, kind === 'showroom' && st.kindOn]} onPress={() => setKind('showroom')}>
+                <Text style={st.kindIcon}>🏬</Text>
+                <Text style={[st.kindTxt, kind === 'showroom' && { color: C.white }]}>{t('A showroom')}</Text>
+              </Pressable>
+              <Pressable style={[st.kind, kind === 'client' && st.kindOn]} onPress={() => setKind('client')}>
+                <Text style={st.kindIcon}>👤</Text>
+                <Text style={[st.kindTxt, kind === 'client' && { color: C.white }]}>{t('A client order')}</Text>
+              </Pressable>
+            </View>
+
+            {kind === 'showroom' ? (
+              <View style={{ marginTop: 14 }}>
+                <Text style={st.smallLabel}>{t('Which showroom?')}</Text>
+                <Chips value={branchId} onChange={setBranchId} options={showrooms.map((b) => ({ value: b.id, label: t(b.name) }))} />
+              </View>
+            ) : null}
+
+            {kind === 'client' ? (
+              <View style={{ marginTop: 14, gap: 8 }}>
+                {order ? (
+                  <>
+                    <View style={[st.orderRow, st.orderOn]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={st.orderNo}>
+                          {order.order_no ?? '—'} · {order.client_name}
+                        </Text>
+                        <Text style={st.moveSub} numberOfLines={1}>
+                          {order.title}
+                        </Text>
+                      </View>
+                      <Pressable onPress={() => (setOrder(null), setPick(''))} hitSlop={8}>
+                        <Text style={{ color: C.wine, fontWeight: '700' }}>{t('Change')}</Text>
+                      </Pressable>
+                    </View>
+                    <Text style={st.smallLabel}>{t('Which product of this order is it?')}</Text>
+                    {order.items.map((x) => (
+                      <Pressable key={x.id} style={[st.orderRow, pick === x.id && st.orderOn]} onPress={() => setPick(x.id)}>
+                        <Text style={{ flex: 1, color: C.ink, fontSize: 15 }}>
+                          {x.name.split('\n')[0]} × {x.qty}
+                        </Text>
+                        <Text style={st.moveSub}>{x.received_at ? t('✅ already in stock') : t('⏳ waiting')}</Text>
+                      </Pressable>
+                    ))}
+                    <Pressable style={[st.orderRow, pick === 'add' && st.orderOn]} onPress={() => setPick('add')}>
+                      <Text style={{ flex: 1, color: C.wine, fontSize: 15, fontWeight: '700' }}>{t('➕ Add it as a new product on this order')}</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <TextInput
+                      value={q}
+                      onChangeText={setQ}
+                      placeholder={t('🔎 Order number or client name')}
+                      placeholderTextColor="#A9A1A0"
+                      style={st.search}
+                      autoCorrect={false}
+                    />
+                    {loadErr ? <Banner tone="warn" text={loadErr} /> : null}
+                    {!orders && !loadErr ? <Loading /> : null}
+                    {orders && !found.length ? <Text style={st.moveSub}>{t('No open order found.')}</Text> : null}
+                    {found.map((o) => (
+                      <Pressable key={o.id} style={st.orderRow} onPress={() => (setOrder(o), setPick(''))}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={st.orderNo}>
+                            {o.order_no ?? '—'} · {o.client_name}
+                          </Text>
+                          <Text style={st.moveSub} numberOfLines={1}>
+                            {o.title}
+                          </Text>
+                        </View>
+                        <BranchTag id={o.branch_id} />
+                      </Pressable>
+                    ))}
+                  </>
+                )}
+              </View>
+            ) : null}
+
+            {kind ? (
+              <View style={{ marginTop: 14 }}>
+                <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. for the window display')} />
+              </View>
+            ) : null}
+            {err ? <Banner tone="error" text={err} /> : null}
+            <Btn
+              title={ready ? t('✓ Send {0} to {1}', [qty, target]) : t('✓ Send')}
+              big
+              busy={busy}
+              disabled={!ready}
+              onPress={send}
+              style={{ marginTop: 8 }}
+            />
+            <Btn title={t('Cancel')} kind="ghost" onPress={onClose} style={{ marginTop: 10 }} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -224,14 +555,6 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
       .catch(() => {});
   }, []);
   const [factoryId, setFactoryId] = useState(initial?.factory_id ?? '');
-  const [branchId, setBranchId] = useState(initial?.branch_id ?? '');
-  const [askBranch, setAskBranch] = useState(false);
-  const [branches, setBranches] = useState(cachedBranches);
-  useEffect(() => {
-    fetchBranches()
-      .then(setBranches)
-      .catch(() => {});
-  }, []);
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [items, setItems] = useState<ArrivalDraftItem[]>(() =>
     initial?.items?.length
@@ -265,16 +588,14 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
     }
   }
 
-  async function save(chosenBranch = branchId) {
+  async function save() {
     setErr(null);
     if (!factories.some((f) => f.id === factoryId)) return setErr(t('Choose the factory it came from.'));
     const bad = items.findIndex((i) => !i.name.trim());
     if (bad >= 0) return setErr(t('Product {0} needs a name.', [bad + 1]));
-    // required: who are these products for? (asked right before saving)
-    if (!branches.some((b) => b.id === chosenBranch)) return setAskBranch(true);
     setBusy(true);
     try {
-      const id = await saveArrival({ id: initial?.id ?? null, factoryId, branchId: chosenBranch, notes, items }, folder);
+      const id = await saveArrival({ id: initial?.id ?? null, factoryId, notes, items }, folder);
       onDone(id);
     } catch (e) {
       setErr(friendlyError(e));
@@ -285,7 +606,13 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
-      <Banner text={initial ? t('Editing {0}', [initial.arrival_no]) : t('📥 Goods that came to the warehouse without a client. No prices.')} />
+      <Banner
+        text={
+          initial
+            ? t('Editing {0}', [initial.arrival_no])
+            : t('📥 Goods that came to the warehouse without a client. No prices. Where they go is decided later with ➡️ Send out.')
+        }
+      />
       <FactoryField factories={factories} value={factoryId} onChange={setFactoryId} />
 
       {items.map((it, k) => (
@@ -331,37 +658,8 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
       <View style={{ marginTop: 16 }}>
         <Field label={t('Notes about this delivery')} value={notes} onChangeText={setNotes} multiline placeholder={t('e.g. came with the big truck, 2 boxes')} />
       </View>
-      {branchId ? (
-        <View style={{ marginBottom: 12 }}>
-          <Text style={st.smallLabel}>{t('🏬 For which branch? *')}</Text>
-          <Chips value={branchId} onChange={setBranchId} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
-        </View>
-      ) : null}
       {err ? <Banner tone="error" text={err} /> : null}
       <Btn title={initial ? t('Save changes') : t('✓ Save arrival')} big busy={busy} onPress={() => save()} style={{ marginTop: 6 }} />
-      <Modal visible={askBranch} transparent animationType="fade" onRequestClose={() => setAskBranch(false)}>
-        <Pressable style={st.askBg} onPress={() => setAskBranch(false)}>
-          <Pressable style={st.askBox} onPress={() => {}}>
-            <Text style={st.askTitle}>{t('🏬 Who are these products for?')}</Text>
-            <Text style={st.askSub}>{t('Required: choose the branch before saving.')}</Text>
-            {branches.map((b) => (
-              <Btn
-                key={b.id}
-                title={t(b.name)}
-                kind="soft"
-                big
-                style={{ marginTop: 10 }}
-                onPress={() => {
-                  setBranchId(b.id);
-                  setAskBranch(false);
-                  void save(b.id);
-                }}
-              />
-            ))}
-            <Btn title={t('Cancel')} kind="ghost" style={{ marginTop: 14 }} onPress={() => setAskBranch(false)} />
-          </Pressable>
-        </Pressable>
-      </Modal>
       {onCancel ? <Btn title={t('Cancel')} kind="ghost" onPress={onCancel} style={{ marginTop: 10 }} /> : null}
     </ScrollView>
   );
@@ -384,10 +682,29 @@ const st = StyleSheet.create({
   item: { borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: 14, marginBottom: 12, backgroundColor: '#FFFDFC' },
   itemHead: { fontSize: 15, fontWeight: '800', color: C.wine, marginBottom: 8 },
   smallLabel: { fontSize: 13, fontWeight: '700', color: C.muted, marginTop: 4 },
-  askBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  askBox: { width: '100%', maxWidth: 420, backgroundColor: C.white, borderRadius: R.lg, padding: 20 },
   askTitle: { fontSize: 19, fontWeight: '800', color: C.ink, textAlign: 'center' },
   askSub: { fontSize: 14, color: C.muted, textAlign: 'center', marginTop: 6 },
+  pill: { fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  leftBox: { alignItems: 'center', minWidth: 54, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, backgroundColor: '#FFF4D6' },
+  leftNum: { fontSize: 22, fontWeight: '900', color: '#8A5A00' },
+  leftOf: { fontSize: 11, color: '#8A5A00', fontWeight: '700' },
+  moves: { marginTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 },
+  move: { gap: 2 },
+  moveMain: { fontSize: 14, fontWeight: '700', color: C.ink },
+  moveSub: { fontSize: 12, color: C.muted },
+  sheetBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '92%', backgroundColor: C.white, borderTopLeftRadius: 22, borderTopRightRadius: 22, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 6 },
+  stepBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.stone, alignItems: 'center', justifyContent: 'center' },
+  stepTxt: { fontSize: 26, fontWeight: '800', color: C.wine },
+  stepNum: { fontSize: 26, fontWeight: '900', color: C.ink, minWidth: 40, textAlign: 'center' },
+  kind: { flex: 1, borderWidth: 1.5, borderColor: C.line, borderRadius: 16, paddingVertical: 14, alignItems: 'center', gap: 4 },
+  kindOn: { backgroundColor: C.wine, borderColor: C.wine },
+  kindIcon: { fontSize: 26 },
+  kindTxt: { fontSize: 15, fontWeight: '800', color: C.ink },
+  orderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: C.line, borderRadius: 14, padding: 12 },
+  orderOn: { borderColor: C.wine, backgroundColor: '#FBF1F2' },
+  orderNo: { fontSize: 15, fontWeight: '800', color: C.wine },
   zoomBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12 },
   x: { position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' },
 });
