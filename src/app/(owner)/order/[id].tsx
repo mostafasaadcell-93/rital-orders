@@ -176,7 +176,14 @@ export default function OwnerOrder() {
           {priv?.discount ? <Row k={t('Discount')} v={'-' + money(priv.discount, cur)} /> : null}
           {priv?.delivery_fee ? <Row k={t('Delivery')} v={money(priv.delivery_fee, cur)} /> : null}
           <Row k={t('Total')} v={money(tot.total, cur)} strong />
-          <Row k={t('Deposit{0}', [priv?.payment_method ? ` (${t(priv.payment_method)})` : '']) + (priv?.deposit_reviewed_at ? `  ${t('✓ checked')}` : '')} v={money(priv?.deposit ?? 0, cur)} />
+          <Row
+            k={
+              t('Deposit{0}', [priv?.payment_method ? ` (${t(priv.payment_method)})` : '']) +
+              ` · ${when(order.created_at)}${order.seller?.full_name ? ` · ${t('by {0}', [order.seller.full_name])}` : ''}` +
+              (priv?.deposit_reviewed_at ? `  ${t('✓ checked')}` : '')
+            }
+            v={money(priv?.deposit ?? 0, cur)}
+          />
           {payments.map((p) => (
             <Row
               key={p.id}

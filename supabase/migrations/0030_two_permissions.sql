@@ -166,11 +166,19 @@ end $$;
 create or replace function public.guard_employee_payments() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  -- EVERY new payment (anyone: employee, owner, supervisor) is saved in the name of who records it,
+  -- at the real date and time. Nobody can type another name or another date.
+  if tg_op = 'INSERT' then
+    new.by_user := coalesce(auth.uid(), new.by_user);
+    new.paid_at := now();
+  end if;
+  if tg_op = 'UPDATE' then          -- a correction keeps the original name and time
+    new.by_user := old.by_user;
+    new.paid_at := old.paid_at;
+  end if;
   if coalesce(is_owner(), false) or not coalesce(is_employee(), false) then return coalesce(new, old); end if;
   if tg_op = 'INSERT' then
     if public.order_branch(new.order_id) is distinct from my_branch() then raise exception 'NOT_YOUR_BRANCH'; end if;
-    new.by_user := auth.uid();   -- who took the money: never faked
-    new.paid_at := now();        -- nor when
     return new;
   end if;
   if edit_level(coalesce(new.order_id, old.order_id)) not in ('all', 'money') then raise exception 'MONEY_LOCKED'; end if;

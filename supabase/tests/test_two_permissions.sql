@@ -81,3 +81,14 @@ do $$ begin
   begin insert into order_payments (order_id, amount) values ('11111111-1111-1111-1111-111111111111', 10); raise exception 'FAIL: other branch paid';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: other branch blocked (%)', sqlerrm; end;
 end $$;
+
+-- 🕒 the owner too: name + time always real
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+insert into order_payments (order_id, amount, by_user, paid_at) values ('11111111-1111-1111-1111-111111111111', 77, '00000000-0000-0000-0000-0000000000e2', '2020-01-01');
+select 'owner payment' t, by_user = '00000000-0000-0000-0000-00000000000a' as in_owner_name, paid_at > now() - interval '1 minute' as now_time from order_payments where amount = 77;
+update order_payments set amount = 78, by_user = '00000000-0000-0000-0000-0000000000e2', paid_at = '2020-01-01' where amount = 77;
+do $$ begin
+  if not exists (select 1 from order_payments where amount = 78 and by_user = '00000000-0000-0000-0000-00000000000a' and paid_at > now() - interval '1 minute') then
+    raise exception 'FAIL: name/time changed on correction'; end if;
+  if exists (select 1 from order_payments where amount = 77) then raise exception 'FAIL: owner payment kept a fake name/time'; end if;
+end $$;
