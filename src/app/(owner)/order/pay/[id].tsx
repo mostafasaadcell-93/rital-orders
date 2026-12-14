@@ -58,10 +58,10 @@ export default function RecordPayment() {
   if (err) return <Banner tone="error" text={err} />;
   if (!order || !m || edit.loading) return <Loading />;
   // employees: payments are money -> only with access (the database checks it too)
-  if (edit.level !== 'all')
+  if (!edit.canMoney)
     return (
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <Banner tone="warn" text={t('🔒 Recording a payment needs access from the owner.')} />
+        <Banner tone="warn" text={t('🔒 Recording a payment needs 💰 price access from the owner.')} />
         <EditAccessCard edit={edit} />
       </ScrollView>
     );

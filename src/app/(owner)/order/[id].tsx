@@ -182,7 +182,7 @@ export default function OwnerOrder() {
               key={p.id}
               k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}${p.reviewed_at ? `  ${t('✓ checked')}` : ''}`}
               v={money(p.amount, cur)}
-              onLongPress={edit.level !== 'all' ? undefined : async () => {
+              onLongPress={!edit.canMoney ? undefined : async () => {
                 if (await confirm(t('Remove this payment?'), t('{0} from {1} will be deleted.', [money(p.amount, cur), when(p.paid_at)]), t('Remove'), true))
                   run(`pay-${p.id}`, () => deletePayment(p.id));
               }}
@@ -195,14 +195,14 @@ export default function OwnerOrder() {
           ) : (
             <Row k={t('Balance due')} v={money(m.balance, cur)} strong wine />
           )}
-          {!fullyPaid && edit.level !== 'all' ? <Text style={[st.muted, { marginTop: 10 }]}>{t('🔒 Recording a payment needs access from the owner.')}</Text> : null}
-          {!fullyPaid && edit.level === 'all' ? (
+          {!fullyPaid && !edit.canMoney ? <Text style={[st.muted, { marginTop: 10 }]}>{t('🔒 Recording a payment needs 💰 price access from the owner.')}</Text> : null}
+          {!fullyPaid && edit.canMoney ? (
             <View style={[st.actions, { marginTop: 12, marginBottom: 0 }]}>
               <Btn title={t('＋ Record payment')} kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
               <Btn title={t('Paid in full')} style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />
             </View>
           ) : null}
-          {payments.length && edit.level === 'all' ? <Text style={[st.muted, { marginTop: 8 }]}>{t('Long-press a payment to remove it.')}</Text> : null}
+          {payments.length && edit.canMoney ? <Text style={[st.muted, { marginTop: 8 }]}>{t('Long-press a payment to remove it.')}</Text> : null}
         </Card>
       </Section>
 
@@ -210,7 +210,7 @@ export default function OwnerOrder() {
         <Timeline events={events} />
       </Section>
 
-      {edit.level !== 'none' ? (
+      {edit.canDetails ? (
       <Section title={t('⚠️ Urgent changes')}>
         <Card style={{ borderColor: '#F1D9A6', backgroundColor: '#FFFBF2' }}>
           <Text style={[st.muted, { marginBottom: 10 }]}>{t('Fix a mistake: move the status yourself. Setting In Stock or Delivered also switches every product ON.')}</Text>

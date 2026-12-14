@@ -89,10 +89,11 @@ type Props = {
   branchName: string;
   onSave: (d: DraftOrder) => void;
   moneyLocked?: boolean; // employees editing after creating: prices / money read only (0016)
+  detailsLocked?: boolean; // employees with 💰 price access only: client / products / dates read only (0030)
   topNote?: ReactNode;
 };
 
-export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocked, topNote }: Props) {
+export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocked, detailsLocked, topNote }: Props) {
   const [d, setD] = useState<DraftOrder>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -183,6 +184,8 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
         {topNote}
         <Banner text={t('📍 {0}   ·   🔒 = only you see it. Workers never see prices, phone or address.', [branchName])} />
 
+        {detailsLocked ? <Banner tone="warn" text={t('🔒 The order details are locked: only the prices can be changed now. To change them, tap "✏️ Ask to edit the order".')} /> : null}
+        <View pointerEvents={detailsLocked ? 'none' : 'auto'} style={detailsLocked ? { opacity: 0.45 } : undefined}>
         <Section title={t('Client')}>
           <Field label={t('Client name *')} value={d.client_name} onChangeText={(v) => set('client_name', v)} placeholder={t('Full name')} />
           <Field label={t('🔒 Phone')} value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
@@ -228,8 +231,10 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
           <Btn title={t('+ Add another item')} kind="ghost" onPress={() => set('items', [...d.items, newItem()])} />
         </Section>
 
+        </View>
+
         <Section title={t('🔒 Payment')}>
-          {moneyLocked ? <Banner tone="warn" text={t('💰 Prices and money are locked. To change them, tap "Ask for access" and wait for the owner.')} /> : null}
+          {moneyLocked ? <Banner tone="warn" text={t('💰 Prices and money are locked. To change them, tap "💰 Ask to edit the price" and wait for the owner.')} /> : null}
           <Field
             label={t('💰 Total price of all the products $ *')}
             value={d.total ?? ''}

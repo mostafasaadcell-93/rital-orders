@@ -150,20 +150,31 @@ export type DraftOrder = {
 
 // ---------- factories ----------
 // what an employee may change on an order (0016). Owner / supervisor: always 'all'.
-export type EditLevel = 'all' | 'details' | 'none';
+export type EditLevel = 'all' | 'details' | 'money' | 'none'; // money = 💰 price access only (0030)
 export type EditState = {
   level: EditLevel;
   mine: boolean; // he created it
   creator: string | null;
   details_until: string; // created + 30 minutes
-  grant_until: string | null; // access given: everything open until then
+  grant_until: string | null; // (before 0030) access given: everything open until then
   granted_by: string | null;
   pending_at: string | null; // asked, waiting for the owner
   refused_at: string | null;
+  // 0030: the two permissions, each on its own
+  order_until?: string | null; // ✏️ order details open until
+  order_by?: string | null;
+  order_pending_at?: string | null;
+  order_refused_at?: string | null;
+  price_until?: string | null; // 💰 prices open until
+  price_by?: string | null;
+  price_pending_at?: string | null;
+  price_refused_at?: string | null;
   now: string; // the server's clock (the phone's clock can be wrong)
 };
+export type AccessKind = 'all' | 'order' | 'price';
 export type AccessRequest = {
   id: number;
+  kind?: AccessKind; // ✏️ order or 💰 price (0030); 'all' = asked before
   order_id: string;
   requested_at: string;
   who?: { full_name: string } | null;

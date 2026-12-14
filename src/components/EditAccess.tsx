@@ -1,6 +1,8 @@
-// Employees and editing (0016):
+// Employees and editing (0016, 0030):
 //   * their own order only, details open 30 minutes after creating, money locked
-//   * "🔑 Ask for access" -> owner / supervisor -> everything open 30 minutes
+//   * two separate requests to the owner / supervisor, each opens 30 minutes:
+//       ✏️ "Permission to edit order"  -> client, products, photos, dates, notes
+//       💰 "Permission to edit price"  -> total, discount, delivery, deposit, payments
 // The database checks all of this too; these cards just say it in words.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -11,7 +13,7 @@ import { when } from '@/lib/format';
 import { t, tn } from '@/lib/i18n';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import { ownerLike, type AccessRequest, type EditLevel, type EditState } from '@/lib/types';
+import { ownerLike, type AccessKind, type AccessRequest, type EditLevel, type EditState } from '@/lib/types';
 import { Btn, Card } from './ui';
 
 // minutes left, counted with the server's clock (a phone with a wrong clock can't cheat or get confused)
@@ -47,24 +49,45 @@ export function useEditState(orderId: string) {
   const old = live.data === 'old';
   const state = live.data && live.data !== 'old' ? live.data : null;
   const clock = useClock();
-  const detailsLeft = minutesLeft(state, state?.details_until ?? null, clock);
-  const grantLeft = minutesLeft(state, state?.grant_until ?? null, clock);
+  const detailsLeft = minutesLeft(state, state?.details_until ?? null, clock); // the first 30 minutes
+  const orderLeft = minutesLeft(state, state?.order_until ?? null, clock); // ✏️ given
+  // 💰 given (before 0030 the only access, "everything", came as grant_until)
+  const priceLeft = minutesLeft(state, (state?.price_until !== undefined ? state.price_until : state?.grant_until) ?? null, clock);
+  const grantLeft = Math.min(orderLeft, priceLeft);
   // worked out from the times, so it goes down by itself when the time runs out (no refresh needed)
-  let level: EditLevel = 'all';
+  let canDetails = true;
+  let canMoney = true;
   if (isEmployee && !old) {
-    if (!state) level = live.error ? 'details' : 'none'; // offline: let him type, the database decides on upload
-    else if (!state.mine) level = 'none';
-    else if (grantLeft > 0) level = 'all';
-    else if (detailsLeft > 0) level = 'details';
-    else level = 'none';
+    if (!state) {
+      canDetails = !!live.error; // offline: let him type, the database decides on upload
+      canMoney = false;
+    } else if (!state.mine) {
+      canDetails = canMoney = false;
+    } else {
+      canDetails = detailsLeft > 0 || orderLeft > 0 || (!!state.grant_until && state.order_until === undefined && priceLeft > 0);
+      canMoney = priceLeft > 0;
+    }
   }
-  return { orderId, isEmployee, state, level, detailsLeft, grantLeft, loading: isEmployee && !live.data && !live.error, reload: live.reload };
+  const level: EditLevel = canDetails && canMoney ? 'all' : canDetails ? 'details' : canMoney ? 'money' : 'none';
+  return {
+    orderId,
+    isEmployee,
+    state,
+    level,
+    canDetails,
+    canMoney,
+    detailsLeft: Math.max(detailsLeft, orderLeft),
+    priceLeft,
+    grantLeft,
+    loading: isEmployee && !live.data && !live.error,
+    reload: live.reload,
+  };
 }
 
-// the employee's card on the order
+// the employee's card on the order: ✏️ order details and 💰 prices, each with its own button
 export function EditAccessCard({ edit }: { edit: ReturnType<typeof useEditState> }) {
-  const [busy, setBusy] = useState(false);
-  const { state, level, detailsLeft, grantLeft } = edit;
+  const [busy, setBusy] = useState<AccessKind | null>(null);
+  const { state, canDetails, canMoney, detailsLeft, priceLeft } = edit;
   if (!edit.isEmployee || !state) return null;
 
   if (!state.mine) {
@@ -76,50 +99,71 @@ export function EditAccessCard({ edit }: { edit: ReturnType<typeof useEditState>
     );
   }
 
-  async function askAccess(orderId: string) {
-    setBusy(true);
+  async function ask(kind: 'order' | 'price') {
+    setBusy(kind);
     try {
-      await requestEditAccess(orderId);
+      await requestEditAccess(edit.orderId, kind);
       await edit.reload();
     } catch (e) {
       say(t('Could not send'), friendlyError(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  const askBtn = state.pending_at ? (
-    <View style={st.waiting}>
-      <Text style={st.waitingText}>{t('⏳ Asked {0}. Waiting for the owner or the supervisor...', [when(state.pending_at)])}</Text>
-    </View>
-  ) : (
-    <Btn title={t('🔑 Ask for access')} kind={level === 'none' ? 'primary' : 'soft'} busy={busy} style={{ marginTop: 10 }} onPress={() => askAccess(edit.orderId)} />
-  );
+  const orderPending = state.order_pending_at ?? (state.order_until === undefined ? state.pending_at : null);
+  const pricePending = state.price_pending_at ?? (state.price_until === undefined ? state.pending_at : null);
+  const orderRefused = state.order_refused_at ?? null;
+  const priceRefused = state.price_refused_at ?? (state.price_until === undefined ? state.refused_at : null);
 
-  if (level === 'all') {
-    return (
-      <Card style={st.green}>
-        <Text style={[st.head, { color: '#1E7A43' }]}>{t('🔓 Access given by {0}', [state.granted_by ?? t('the owner')])}</Text>
-        <Text style={st.line}>{tn(grantLeft, 'You can edit everything, prices too, for 1 more minute.', 'You can edit everything, prices too, for {0} more minutes.')}</Text>
-      </Card>
-    );
-  }
-  if (level === 'details') {
-    return (
-      <Card style={st.amber}>
-        <Text style={st.head}>{tn(detailsLeft, '✏️ 1 minute left to edit', '✏️ {0} minutes left to edit')}</Text>
-        <Text style={st.line}>{t('Client, products, photos, dates and notes can still be changed. 💰 Prices and money are locked.')}</Text>
-        {state.refused_at && !state.pending_at ? <Text style={st.refused}>{t('✕ Your last request was refused {0}.', [when(state.refused_at)])}</Text> : null}
-        {askBtn}
-      </Card>
-    );
-  }
   return (
-    <Card style={st.grey}>
-      <Text style={st.head}>{t('🔒 Editing is closed')}</Text>
-      <Text style={st.line}>{t('The 30 minutes after creating this order are over. To change anything, ask the owner or the supervisor.')}</Text>
-      {state.refused_at && !state.pending_at ? <Text style={st.refused}>{t('✕ Your last request was refused {0}.', [when(state.refused_at)])}</Text> : null}
-      {askBtn}
+    <Card style={canDetails && canMoney ? st.green : canDetails || canMoney ? st.amber : st.grey}>
+      {/* ✏️ order details */}
+      <View style={st.part}>
+        {canDetails ? (
+          <>
+            <Text style={st.head}>{tn(detailsLeft, '✏️ Order: open, 1 minute left', '✏️ Order: open, {0} minutes left')}</Text>
+            <Text style={st.line}>{t('Client, products, photos, dates and notes can be changed.')}</Text>
+            {state.order_by && edit.detailsLeft > 0 ? <Text style={st.given}>{t('🔓 Given by {0}', [state.order_by])}</Text> : null}
+          </>
+        ) : (
+          <>
+            <Text style={st.head}>{t('🔒 Order: closed')}</Text>
+            <Text style={st.line}>{t('To change the client, products, photos, dates or notes, ask the owner.')}</Text>
+            {orderRefused && !orderPending ? <Text style={st.refused}>{t('✕ Your last request was refused {0}.', [when(orderRefused)])}</Text> : null}
+            {orderPending ? (
+              <View style={st.waiting}>
+                <Text style={st.waitingText}>{t('⏳ Asked {0}. Waiting for the owner or the supervisor...', [when(orderPending)])}</Text>
+              </View>
+            ) : (
+              <Btn title={t('✏️ Ask to edit the order')} busy={busy === 'order'} style={{ marginTop: 10 }} onPress={() => ask('order')} />
+            )}
+          </>
+        )}
+      </View>
+      {/* 💰 prices */}
+      <View style={[st.part, st.partLine]}>
+        {canMoney ? (
+          <>
+            <Text style={st.head}>{tn(priceLeft, '💰 Price: open, 1 minute left', '💰 Price: open, {0} minutes left')}</Text>
+            <Text style={st.line}>{t('Total, discount, delivery, deposit and payments can be changed.')}</Text>
+            {state.price_by ? <Text style={st.given}>{t('🔓 Given by {0}', [state.price_by])}</Text> : null}
+          </>
+        ) : (
+          <>
+            <Text style={st.head}>{t('🔒 Price: locked')}</Text>
+            <Text style={st.line}>{t('To change the price or record a payment, ask the owner.')}</Text>
+            {priceRefused && !pricePending ? <Text style={st.refused}>{t('✕ Your last request was refused {0}.', [when(priceRefused)])}</Text> : null}
+            {pricePending ? (
+              <View style={st.waiting}>
+                <Text style={st.waitingText}>{t('⏳ Asked {0}. Waiting for the owner or the supervisor...', [when(pricePending)])}</Text>
+              </View>
+            ) : (
+              <Btn title={t('💰 Ask to edit the price')} kind="soft" busy={busy === 'price'} style={{ marginTop: 10 }} onPress={() => ask('price')} />
+            )}
+          </>
+        )}
+      </View>
     </Card>
   );
 }
@@ -142,10 +186,20 @@ export function AccessRequestRow({ r, onDone, showOrder }: { r: AccessRequest; o
   return (
     <View style={st.req}>
       <Text style={st.reqText}>
-        {t('🔑 {0} asks to edit', [r.who?.full_name ?? '—'])}
+        {r.kind === 'price'
+          ? t('💰 Permission to edit price: {0}', [r.who?.full_name ?? '—'])
+          : r.kind === 'order'
+            ? t('✏️ Permission to edit order: {0}', [r.who?.full_name ?? '—'])
+            : t('🔑 {0} asks to edit', [r.who?.full_name ?? '—'])}
         {showOrder && r.order ? <Text style={{ color: C.wine }}>{` ${r.order.order_no ?? ''} · ${r.order.client_name}`}</Text> : null}
       </Text>
-      <Text style={st.reqMeta}>{t('{0} · giving it opens everything (prices too) for 30 minutes', [when(r.requested_at)])}</Text>
+      <Text style={st.reqMeta}>
+        {r.kind === 'price'
+          ? t('{0} · giving it opens the prices and payments for 30 minutes (not the order details)', [when(r.requested_at)])
+          : r.kind === 'order'
+            ? t('{0} · giving it opens the order details for 30 minutes (not the prices)', [when(r.requested_at)])
+            : t('{0} · giving it opens everything (prices too) for 30 minutes', [when(r.requested_at)])}
+      </Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
         <Btn title={t('✕ Refuse')} kind="ghost" style={{ flex: 1 }} busy={busy === 'refuse'} onPress={() => decide(false)} />
         <Btn title={t('✓ Give access')} style={{ flex: 1.4 }} busy={busy === 'give'} onPress={() => decide(true)} />
@@ -184,6 +238,9 @@ const st = StyleSheet.create({
   waiting: { backgroundColor: C.white, borderRadius: R.md, padding: 10, marginTop: 10, borderWidth: 1, borderColor: '#F0DDB0' },
   waitingText: { fontSize: 14, color: C.ink, fontWeight: '600' },
   req: { paddingVertical: 4 },
+  part: { paddingVertical: 2 },
+  partLine: { borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.08)', marginTop: 12, paddingTop: 12 },
+  given: { fontSize: 13, color: '#1E7A43', marginTop: 4, fontWeight: '700' },
   reqText: { fontSize: 15, fontWeight: '800', color: C.ink },
   reqMeta: { fontSize: 12, color: C.muted, marginTop: 3 },
 });

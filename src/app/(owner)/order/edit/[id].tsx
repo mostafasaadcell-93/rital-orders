@@ -38,7 +38,8 @@ export default function EditOrder() {
   return (
     <OrderForm
       initial={draft}
-      moneyLocked={edit.level !== 'all'}
+      moneyLocked={!edit.canMoney}
+      detailsLocked={!edit.canDetails}
       topNote={edit.isEmployee ? <EditAccessCard edit={edit} /> : null}
       autosaveKey={key}
       branchName={t(cachedBranches().find((b) => b.id === draft.branch_id)?.name ?? '')}

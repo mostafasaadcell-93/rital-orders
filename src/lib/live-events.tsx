@@ -158,15 +158,36 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
     const ch = supabase
       .channel(`access-${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'edit_access' }, async (payload) => {
-        const r = payload.new as { order_id: string; requested_by: string; status: string; until: string | null };
+        const r = payload.new as { order_id: string; requested_by: string; status: string; until: string | null; kind?: string };
         if (!r?.order_id) return;
         setTick((n) => n + 1);
         const { data: o } = await supabase.from('orders').select('order_no, client_name').eq('id', r.order_id).maybeSingle();
         const no = (o?.order_no as string | undefined) ?? '';
         if (ownerLike(role) && payload.eventType === 'INSERT')
-          push({ icon: '🔑', title: t('{0} asks to edit {1}', [await whoName(r.requested_by), no]), body: (o?.client_name as string | undefined) ?? '', href: `/order/${r.order_id}` });
+          push({
+            icon: r.kind === 'price' ? '💰' : r.kind === 'order' ? '✏️' : '🔑',
+            title:
+              r.kind === 'price'
+                ? t('Permission to edit price: {0} · {1}', [await whoName(r.requested_by), no])
+                : r.kind === 'order'
+                  ? t('Permission to edit order: {0} · {1}', [await whoName(r.requested_by), no])
+                  : t('{0} asks to edit {1}', [await whoName(r.requested_by), no]),
+            body: (o?.client_name as string | undefined) ?? '',
+            href: `/order/${r.order_id}`,
+          });
         if (role === 'employee' && payload.eventType === 'UPDATE' && r.requested_by === me) {
-          if (r.status === 'granted') push({ icon: '🔓', title: t('Access given: {0}', [no]), body: t('You can edit everything, prices too, for 30 minutes.'), href: `/order/${r.order_id}` });
+          if (r.status === 'granted')
+            push({
+              icon: '🔓',
+              title: t('Access given: {0}', [no]),
+              body:
+                r.kind === 'price'
+                  ? t('You can edit the price and payments for 30 minutes.')
+                  : r.kind === 'order'
+                    ? t('You can edit the order details for 30 minutes.')
+                    : t('You can edit everything, prices too, for 30 minutes.'),
+              href: `/order/${r.order_id}`,
+            });
           if (r.status === 'refused') push({ icon: '✕', title: t('Access refused: {0}', [no]), body: t('The owner said no.'), href: `/order/${r.order_id}` });
         }
       })

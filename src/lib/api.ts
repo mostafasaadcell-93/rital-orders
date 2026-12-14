@@ -293,8 +293,8 @@ export async function fetchEditState(orderId: string): Promise<EditState | null>
   }
   return data as EditState;
 }
-export async function requestEditAccess(orderId: string) {
-  const { error } = await supabase.rpc('request_edit_access', { p_order: orderId });
+export async function requestEditAccess(orderId: string, kind: 'order' | 'price') {
+  const { error } = await supabase.rpc('request_edit_access', { p_order: orderId, p_kind: kind });
   if (error) throw error;
 }
 export async function decideEditAccess(id: number, give: boolean): Promise<string> {
@@ -306,7 +306,7 @@ export async function decideEditAccess(id: number, give: boolean): Promise<strin
 export async function fetchAccessRequests(orderId?: string): Promise<AccessRequest[]> {
   let q = supabase
     .from('edit_access')
-    .select('id, order_id, requested_at, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
+    .select('id, order_id, kind, requested_at, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
     .eq('status', 'pending')
     .order('requested_at', { ascending: true });
   if (orderId) q = q.eq('order_id', orderId);
