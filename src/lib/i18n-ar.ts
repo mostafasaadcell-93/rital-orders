@@ -824,4 +824,5 @@ export const AR: Record<string, string> = {
   "🟡 Available (1)": "🟡 متوفر (1)",
   "🟡 Available ({0})": "🟡 متوفر ({0})",
   "🟡 {0} left in the warehouse": "🟡 بقي {0} في المستودع",
+  "🏭 No factory PDF sent yet": "🏭 لم يُرسل PDF لمصنع بعد",
 };

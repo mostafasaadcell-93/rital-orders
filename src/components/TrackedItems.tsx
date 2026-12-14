@@ -1,7 +1,7 @@
 // Products of an order with their factory + "received" switch + problem reports.
 //   worker  -> switches each product ON when it arrives, reports problems
 //   manager -> sees it all live (read only), can mark a problem as fixed
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,12 +14,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { clearItemIssue, reportItemIssue, setItemReceived } from "@/lib/api";
+import { clearItemIssue, fetchOrderSends, reportItemIssue, setItemReceived } from "@/lib/api";
 import { ask, say } from "@/lib/dialog";
 import { when } from "@/lib/format";
 import { friendlyError } from "@/lib/supabase";
 import { C, R } from "@/lib/theme";
-import type { OrderItem, OrderStatus } from "@/lib/types";
+import { factoryLabel, type OrderItem, type OrderStatus } from "@/lib/types";
 import { ItemsView } from "./order-bits";
 import { Btn, Field } from "./ui";
 import { t } from "@/lib/i18n";
@@ -45,6 +45,23 @@ export function TrackedItems({
   // switchOff: the order was delivered and this product broke -> report it, then switch it OFF
   const [reporting, setReporting] = useState<{ item: OrderItem; switchOff: boolean } | null>(null);
   const locked = status === "delivered";
+  // 🏭 which factory each product was sent to (from its factory PDF)
+  const orderId = items[0]?.order_id;
+  const [sentTo, setSentTo] = useState<Record<string, { name: string; name_ar: string | null }>>({});
+  useEffect(() => {
+    if (!orderId) return;
+    let alive = true;
+    fetchOrderSends(orderId)
+      .then((sends) => {
+        const m: Record<string, { name: string; name_ar: string | null }> = {};
+        for (const snd of sends) for (const id of snd.item_ids) if (snd.factory) m[id] = snd.factory; // the latest PDF wins
+        if (alive) setSentTo(m);
+      })
+      .catch(() => {}); // not allowed to see it: no factory line
+    return () => {
+      alive = false;
+    };
+  }, [orderId, items]);
 
   async function toggle(it: OrderItem, on: boolean) {
     if (!on && status === "delivered") {
@@ -109,6 +126,7 @@ export function TrackedItems({
         footer={(it) => (
           <ItemTracking
             it={it}
+            factory={it.factory ? null : (sentTo[it.id] ?? null)}
             mode={mode}
             locked={locked}
             busy={busyId === it.id}
@@ -135,6 +153,7 @@ export function TrackedItems({
 
 function ItemTracking({
   it,
+  factory,
   mode,
   locked,
   busy,
@@ -143,6 +162,7 @@ function ItemTracking({
   onClear,
 }: {
   it: OrderItem;
+  factory: { name: string; name_ar: string | null } | null; // the factory it was sent to (if not already shown)
   mode: "worker" | "manager" | "viewer"; // viewer = the accountant: read only
   locked: boolean;
   busy: boolean;
@@ -153,6 +173,15 @@ function ItemTracking({
   const on = !!it.received_at;
   return (
     <View style={{ marginTop: 10, gap: 8 }}>
+      {factory ? (
+        <View style={[st.chip, st.facChip]}>
+          <Text style={[st.chipText, { color: C.wine }]}>🏭 {factoryLabel(factory)}</Text>
+        </View>
+      ) : !it.factory && !on && mode === "manager" ? ( // workers / the accountant can't see the sends yet: say nothing
+        <View style={[st.chip, st.facChip]}>
+          <Text style={[st.chipText, { color: C.muted }]}>{t("🏭 No factory PDF sent yet")}</Text>
+        </View>
+      ) : null}
       {mode === "worker" ? (
         <Pressable
           disabled={(locked && !on) || busy}
@@ -355,6 +384,7 @@ const st = StyleSheet.create({
   },
   chipOn: { backgroundColor: "#E2F4E9" },
   chipOff: { backgroundColor: "#FDF1D8" },
+  facChip: { backgroundColor: "#F6EEEC" },
   chipText: { fontSize: 13, fontWeight: "700" },
   issue: {
     backgroundColor: "#FBE9E7",
