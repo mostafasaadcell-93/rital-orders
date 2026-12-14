@@ -596,7 +596,7 @@ export async function recordFactorySend(orderId: string, factoryId: string, item
 
 // ---------- 📥 Warehouse arrivals (0018) ----------
 const ARRIVAL_SELECT =
-  'id, arrival_no, factory_id, branch_id, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position, moves:stock_moves(id, qty, kind, to_branch, to_order, order_no, client_name, added, note, at, undone_at, who:profiles!stock_moves_by_user_fkey(full_name), undoer:profiles!stock_moves_undone_by_fkey(full_name), branch:branches(name)))';
+  'id, arrival_no, factory_id, branch_id, paid_by, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position, moves:stock_moves(id, qty, kind, to_branch, to_order, order_no, client_name, added, note, at, undone_at, who:profiles!stock_moves_by_user_fkey(full_name), undoer:profiles!stock_moves_undone_by_fkey(full_name), branch:branches(name)))';
 const sortArrival = (a: StockArrival) => ({
   ...a,
   items: [...(a.items ?? [])]
@@ -618,7 +618,7 @@ export async function fetchArrival(id: string): Promise<StockArrival> {
 }
 // uploads the new photos (arrivals/<folder>/...), then saves everything in one go. Needs internet.
 export async function saveArrival(
-  a: { id: string | null; factoryId: string; notes: string; items: ArrivalDraftItem[] },
+  a: { id: string | null; factoryId: string; paidBy: string; notes: string; items: ArrivalDraftItem[] },
   folder: string,
 ): Promise<string> {
   const items = [];
@@ -636,7 +636,7 @@ export async function saveArrival(
     }
     items.push({ id: it.id, name: it.name, qty: Number(it.qty) || 1, color: it.color, dimensions: it.dimensions, notes: it.notes, photos });
   }
-  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_branch: null, p_notes: a.notes, p_items: items });
+  const { data, error } = await supabase.rpc('save_stock_arrival', { p_id: a.id, p_factory: a.factoryId, p_branch: null, p_notes: a.notes, p_items: items, p_paid_by: a.paidBy || null });
   if (error) throw error;
   return data as string;
 }
@@ -653,7 +653,7 @@ export const leftOf = (i: { qty: number; moves?: { qty: number; undone_at: strin
 export async function fetchAvailable(): Promise<AvailableItem[]> {
   const { data, error } = await supabase
     .from('stock_available')
-    .select('item_id, arrival_id, name, qty, left_qty, color, dimensions, photos, arrival_no, factory_id, received_at')
+    .select('item_id, arrival_id, name, qty, left_qty, color, dimensions, photos, arrival_no, factory_id, received_at, paid_by')
     .gt('left_qty', 0)
     .order('received_at', { ascending: true })
     .limit(1000);

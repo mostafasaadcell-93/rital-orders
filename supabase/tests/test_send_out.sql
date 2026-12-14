@@ -12,7 +12,7 @@ set role authenticated;
 -- worker records 10 chairs + 1 bed, no branch
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
 select save_stock_arrival(null, (select id from factories order by sort limit 1), null, null,
-  '[{"name":"Chair","qty":10},{"name":"Bed","qty":1}]') is not null as saved;
+  '[{"name":"Chair","qty":10},{"name":"Bed","qty":1}]', 'damour') is not null as saved;
 select 'available' t, string_agg(name || ' ' || left_qty, ', ' order by name) from stock_available;
 
 -- Rana (Damour) has an old order with 2 products, created 2 hours ago (30 min lock passed)

@@ -42,6 +42,7 @@ export function friendlyError(e: unknown): string {
   if (msg.includes('CHOOSE_FACTORY')) return t('Choose the factory it came from.');
   if (msg.includes('NO_PRODUCTS')) return t('Add at least one product.');
   if (msg.includes('PRODUCT_NAME_MISSING')) return t('Every product needs a name.');
+  if (msg.includes('CHOOSE_PAYER')) return t('Choose who paid for these products.');
   if (msg.includes('NOT_ENOUGH_LEFT')) return t('Not that many left in the warehouse. Refresh and try again.');
   if (msg.includes('NOT_YOUR_BRANCH')) return t('You can only send to your own branch and its clients.');
   if (msg.includes('ORDER_DELIVERED')) return t('That order is already delivered.');

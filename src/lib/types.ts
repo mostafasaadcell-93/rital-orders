@@ -251,7 +251,10 @@ export type AvailableItem = {
   arrival_no: string;
   factory_id: string | null;
   received_at: string;
+  paid_by: PaidBy | null;
 };
+// 💳 who paid for warehouse stock (0029): a label only
+export type PaidBy = 'damour' | 'aramoun_zaatar';
 // an open order to send a warehouse product to
 export type SendTarget = {
   id: string;
@@ -267,6 +270,7 @@ export type StockArrival = {
   arrival_no: string;
   factory_id: string | null;
   branch_id: string | null; // old arrivals only (0019); since 0028 products go out with ➡️ Send out
+  paid_by?: PaidBy | null; // 💳 who paid (0029)
   notes: string | null;
   received_at: string;
   edited_at: string | null;

@@ -825,4 +825,9 @@ export const AR: Record<string, string> = {
   "🟡 Available ({0})": "🟡 متوفر ({0})",
   "🟡 {0} left in the warehouse": "🟡 بقي {0} في المستودع",
   "🏭 No factory PDF sent yet": "🏭 لم يُرسل PDF لمصنع بعد",
+  "Choose who paid for these products.": "اختر من دفع ثمن هذه المنتجات.",
+  "Only a label. The products still go out with ➡️ Send out, to a client or any showroom.": "للتوضيح فقط. المنتجات تخرج لاحقاً عبر ➡️ إرسال، إلى زبون أو أي صالة.",
+  "Rital Aramoun + Gallery Zaatar": "ريتال عرمون + غاليري زعتر",
+  "💳 All": "💳 الكل",
+  "💳 Paid by *": "💳 مدفوع من *",
 };

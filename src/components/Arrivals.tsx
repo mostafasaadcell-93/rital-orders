@@ -16,7 +16,7 @@ import { pickPhotos } from '@/lib/photos';
 import { norm } from '@/lib/search';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type Factory, type SendTarget, type StockArrival, type StockArrivalItem, type StockMove } from '@/lib/types';
+import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type PaidBy, type Factory, type SendTarget, type StockArrival, type StockArrivalItem, type StockMove } from '@/lib/types';
 import { FactoryField } from './FactoryPicker';
 import { BranchTag } from './order-bits';
 import { Banner, Btn, Card, Chips, Empty, Field, Loading, Photo, usePhotoUrls } from './ui';
@@ -39,6 +39,16 @@ function useCanUndoMove() {
   const role = useAuth().profile?.role;
   return role === 'worker' || ownerLike(role);
 }
+// 💳 who paid (a label only; Send out still goes to any showroom or client)
+const PAYERS: { value: PaidBy; label: () => string }[] = [
+  { value: 'damour', label: () => t('Rital Damour') },
+  { value: 'aramoun_zaatar', label: () => t('Rital Aramoun + Gallery Zaatar') },
+];
+const payerName = (p: PaidBy | null | undefined) => PAYERS.find((x) => x.value === p)?.label() ?? null;
+function PaidTag({ by }: { by: PaidBy | null | undefined }) {
+  const name = payerName(by);
+  return name ? <Text style={[st.pill, { color: C.wine, backgroundColor: '#F6EEEC' }]}>💳 {name}</Text> : null;
+}
 const factoryById = (id: string | null) => cachedFactories().find((f) => f.id === id) ?? null;
 const newKey = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
@@ -51,9 +61,10 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
   const live = useLive(() => fetchArrivals(factoryId), [factoryId], `arrivals-${factoryId ?? 'all'}`, 'stock_arrivals');
   const avail = useLive(() => (factoryId ? Promise.resolve([] as AvailableItem[]) : fetchAvailable()), [factoryId], `available-${factoryId ?? 'all'}`, 'stock_moves');
   const [q, setQ] = useState('');
+  const [payer, setPayer] = useState<'all' | PaidBy>('all');
   const words = useMemo(() => norm(q).split(' ').filter(Boolean), [q]);
   const list = useMemo(() => {
-    const all = live.data ?? [];
+    const all = (live.data ?? []).filter((a) => payer === 'all' || a.paid_by === payer);
     if (!words.length) return all;
     return all.filter((a) => {
       const h = norm(
@@ -63,16 +74,16 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       );
       return words.every((w) => h.includes(w));
     });
-  }, [live.data, words]);
+  }, [live.data, words, payer]);
   const available = useMemo(() => {
-    const all = avail.data ?? [];
+    const all = (avail.data ?? []).filter((i) => payer === 'all' || i.paid_by === payer);
     if (!words.length) return all;
     return all.filter((i) => {
       const f = factoryById(i.factory_id);
       const h = norm([i.name, i.color, i.dimensions, i.arrival_no, f?.name, f?.name_ar].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
     });
-  }, [avail.data, words]);
+  }, [avail.data, words, payer]);
   const availPieces = (avail.data ?? []).reduce((n, i) => n + i.left_qty, 0);
   const showAvail = view === 'available' && !factoryId;
   const cur = showAvail ? avail : live;
@@ -91,6 +102,11 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
           ]}
         />
       ) : null}
+      <Chips
+        value={payer}
+        onChange={setPayer}
+        options={[{ value: 'all' as const, label: t('💳 All') }, ...PAYERS.map((x) => ({ value: x.value, label: `💳 ${x.label()}` }))]}
+      />
       <TextInput
         value={q}
         onChangeText={setQ}
@@ -153,6 +169,11 @@ function AvailableCard({ i, onPress }: { i: AvailableItem; onPress: () => void }
             🏭 {factoryName(factoryById(i.factory_id))} · {i.arrival_no}
           </Text>
           <Text style={st.meta}>{days === 0 ? t('Arrived today') : tn(days, 'In the warehouse for 1 day', 'In the warehouse for {0} days')}</Text>
+          {i.paid_by ? (
+            <View style={{ flexDirection: 'row', marginTop: 6 }}>
+              <PaidTag by={i.paid_by} />
+            </View>
+          ) : null}
         </View>
         <View style={st.leftBox}>
           <Text style={st.leftNum}>{i.left_qty}</Text>
@@ -175,6 +196,7 @@ function ArrivalCard({ a, onPress }: { a: StockArrival; onPress: () => void }) {
       </View>
       <View style={[st.top, { justifyContent: 'flex-start', marginTop: 4 }]}>
         <Text style={[st.factory, { marginTop: 0, flexShrink: 1 }]}>🏭 {factoryName(a.factory)}</Text>
+        <PaidTag by={a.paid_by} />
         <LeftTag left={piecesLeft(a)} />
       </View>
       <Text style={st.items} numberOfLines={2}>
@@ -216,7 +238,8 @@ export function ArrivalScreen({ id, base }: { id: string; base: string }) {
           <Text style={st.badge}>{t('📥 Warehouse')}</Text>
         </View>
         <Text style={[st.factory, { fontSize: 17 }]}>🏭 {factoryName(a.factory)}</Text>
-        <View style={{ flexDirection: 'row', marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          <PaidTag by={a.paid_by} />
           <LeftTag left={piecesLeft(a)} />
         </View>
         <Text style={st.meta}>{t('Received {0} by {1}', [when(a.received_at), a.who?.full_name ?? '—'])}</Text>
@@ -555,6 +578,7 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
       .catch(() => {});
   }, []);
   const [factoryId, setFactoryId] = useState(initial?.factory_id ?? '');
+  const [paidBy, setPaidBy] = useState<string>(initial?.paid_by ?? '');
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [items, setItems] = useState<ArrivalDraftItem[]>(() =>
     initial?.items?.length
@@ -591,11 +615,12 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
   async function save() {
     setErr(null);
     if (!factories.some((f) => f.id === factoryId)) return setErr(t('Choose the factory it came from.'));
+    if (!PAYERS.some((x) => x.value === paidBy)) return setErr(t('Choose who paid for these products.'));
     const bad = items.findIndex((i) => !i.name.trim());
     if (bad >= 0) return setErr(t('Product {0} needs a name.', [bad + 1]));
     setBusy(true);
     try {
-      const id = await saveArrival({ id: initial?.id ?? null, factoryId, notes, items }, folder);
+      const id = await saveArrival({ id: initial?.id ?? null, factoryId, paidBy, notes, items }, folder);
       onDone(id);
     } catch (e) {
       setErr(friendlyError(e));
@@ -614,6 +639,11 @@ function ArrivalForm({ initial, onDone, onCancel }: { initial?: StockArrival; on
         }
       />
       <FactoryField factories={factories} value={factoryId} onChange={setFactoryId} />
+      <View style={{ marginBottom: 14 }}>
+        <Text style={st.smallLabel}>{t('💳 Paid by *')}</Text>
+        <Chips value={paidBy} onChange={setPaidBy} options={PAYERS.map((x) => ({ value: x.value, label: x.label() }))} />
+        <Text style={st.moveSub}>{t('Only a label. The products still go out with ➡️ Send out, to a client or any showroom.')}</Text>
+      </View>
 
       {items.map((it, k) => (
         <View key={it.key} style={st.item}>
