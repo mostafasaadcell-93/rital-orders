@@ -168,12 +168,8 @@ function AvailableCard({ i, onPress }: { i: AvailableItem; onPress: () => void }
           <Text style={st.meta}>
             🏭 {factoryName(factoryById(i.factory_id))} · {i.arrival_no}
           </Text>
+          {i.paid_by ? <Text style={st.paidLine}>💳 {payerName(i.paid_by)}</Text> : null}
           <Text style={st.meta}>{days === 0 ? t('Arrived today') : tn(days, 'In the warehouse for 1 day', 'In the warehouse for {0} days')}</Text>
-          {i.paid_by ? (
-            <View style={{ flexDirection: 'row', marginTop: 6 }}>
-              <PaidTag by={i.paid_by} />
-            </View>
-          ) : null}
         </View>
         <View style={st.leftBox}>
           <Text style={st.leftNum}>{i.left_qty}</Text>
@@ -196,9 +192,9 @@ function ArrivalCard({ a, onPress }: { a: StockArrival; onPress: () => void }) {
       </View>
       <View style={[st.top, { justifyContent: 'flex-start', marginTop: 4 }]}>
         <Text style={[st.factory, { marginTop: 0, flexShrink: 1 }]}>🏭 {factoryName(a.factory)}</Text>
-        <PaidTag by={a.paid_by} />
         <LeftTag left={piecesLeft(a)} />
       </View>
+      {a.paid_by ? <Text style={st.paidLine}>💳 {payerName(a.paid_by)}</Text> : null}
       <Text style={st.items} numberOfLines={2}>
         {items.map((i) => `${i.name.split('\n')[0]} × ${i.qty}`).join(' · ')}
       </Text>
@@ -714,6 +710,7 @@ const st = StyleSheet.create({
   smallLabel: { fontSize: 13, fontWeight: '700', color: C.muted, marginTop: 4 },
   askTitle: { fontSize: 19, fontWeight: '800', color: C.ink, textAlign: 'center' },
   askSub: { fontSize: 14, color: C.muted, textAlign: 'center', marginTop: 6 },
+  paidLine: { fontSize: 14, fontWeight: '800', color: C.wine, marginTop: 4 },
   pill: { fontSize: 12, fontWeight: '800', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   leftBox: { alignItems: 'center', minWidth: 54, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, backgroundColor: '#FFF4D6' },
   leftNum: { fontSize: 22, fontWeight: '900', color: '#8A5A00' },
