@@ -32,8 +32,11 @@ do $$ begin
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: pricing a new product locked'; end;
   begin update order_private set item_prices = '{"33333333-3333-3333-3333-333333333332": 0}'; raise exception 'FAIL: price dropped';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: dropping a price locked'; end;
-  begin insert into order_payments (order_id, amount) values ('11111111-1111-1111-1111-111111111111', 50); raise exception 'FAIL: payment added';
-  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: payments locked'; end;
+  -- since 0030 recording a payment needs no permission (any employee of the branch); changing one does
+  insert into order_payments (order_id, amount) values ('11111111-1111-1111-1111-111111111111', 50);
+  begin update order_payments set amount = 60; raise exception 'FAIL: payment changed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: changing a payment locked'; end;
+  delete from order_payments where false;
   begin delete from order_private; raise exception 'FAIL: private deleted';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: cannot delete the money row'; end;
 end $$;

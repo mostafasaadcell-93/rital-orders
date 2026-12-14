@@ -57,8 +57,8 @@ export default function RecordPayment() {
 
   if (err) return <Banner tone="error" text={err} />;
   if (!order || !m || edit.loading) return <Loading />;
-  // employees: payments are money -> only with access (the database checks it too)
-  if (!edit.canMoney)
+  // recording a payment: any employee of the branch, no permission (0030). Only the old database needs access.
+  if (edit.isEmployee && !edit.canMoney && edit.state && edit.state.price_until === undefined)
     return (
       <ScrollView contentContainerStyle={{ padding: 16 }}>
         <Banner tone="warn" text={t('🔒 Recording a payment needs 💰 price access from the owner.')} />

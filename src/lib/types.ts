@@ -104,6 +104,7 @@ export type OrderPayment = {
   note: string | null;
   paid_at: string;
   reviewed_at?: string | null; // ✓ checked by the accountant
+  who?: { full_name: string } | null; // who recorded it
 };
 
 // one line of the owner's Activity page

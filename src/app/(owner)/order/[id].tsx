@@ -180,7 +180,7 @@ export default function OwnerOrder() {
           {payments.map((p) => (
             <Row
               key={p.id}
-              k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.note ? ` · ${p.note}` : ''}${p.reviewed_at ? `  ${t('✓ checked')}` : ''}`}
+              k={`${p.method ? t(p.method) : t('Payment')} · ${when(p.paid_at)}${p.who?.full_name ? ` · ${t('by {0}', [p.who.full_name])}` : ''}${p.note ? ` · ${p.note}` : ''}${p.reviewed_at ? `  ${t('✓ checked')}` : ''}`}
               v={money(p.amount, cur)}
               onLongPress={!edit.canMoney ? undefined : async () => {
                 if (await confirm(t('Remove this payment?'), t('{0} from {1} will be deleted.', [money(p.amount, cur), when(p.paid_at)]), t('Remove'), true))
@@ -195,8 +195,7 @@ export default function OwnerOrder() {
           ) : (
             <Row k={t('Balance due')} v={money(m.balance, cur)} strong wine />
           )}
-          {!fullyPaid && !edit.canMoney ? <Text style={[st.muted, { marginTop: 10 }]}>{t('🔒 Recording a payment needs 💰 price access from the owner.')}</Text> : null}
-          {!fullyPaid && edit.canMoney ? (
+                    {!fullyPaid ? ( // recording a payment: anyone of the branch, no permission (0030)
             <View style={[st.actions, { marginTop: 12, marginBottom: 0 }]}>
               <Btn title={t('＋ Record payment')} kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}`)} />
               <Btn title={t('Paid in full')} style={{ flex: 1 }} onPress={() => router.push(`/order/pay/${order.id}?full=1`)} />

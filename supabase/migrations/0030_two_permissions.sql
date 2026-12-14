@@ -4,6 +4,7 @@
 --   💰 "Permission to edit price"  -> total, discount, delivery, deposit, payment, payments open 30 minutes
 --                                     (details stay locked)
 --   The first 30 minutes after creating an order still open the details (as before).
+--   RECORDING a payment (2nd, 3rd...) needs no permission: any employee of the order's branch can do it.
 --   Requests made before this (kind 'all') keep opening everything.
 --   edit_level now answers: 'all' | 'details' | 'money' | 'none'.
 -- Safe to re-run.
@@ -160,10 +161,18 @@ begin
   return new;
 end $$;
 
+-- payments: RECORDING a new payment (2nd, 3rd...) = any employee of the order's branch, no permission,
+-- even on an order another employee created. Changing / removing a payment still needs 💰 on his own order.
 create or replace function public.guard_employee_payments() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if coalesce(is_owner(), false) or not coalesce(is_employee(), false) then return coalesce(new, old); end if;
+  if tg_op = 'INSERT' then
+    if public.order_branch(new.order_id) is distinct from my_branch() then raise exception 'NOT_YOUR_BRANCH'; end if;
+    new.by_user := auth.uid();   -- who took the money: never faked
+    new.paid_at := now();        -- nor when
+    return new;
+  end if;
   if edit_level(coalesce(new.order_id, old.order_id)) not in ('all', 'money') then raise exception 'MONEY_LOCKED'; end if;
   return coalesce(new, old);
 end $$;

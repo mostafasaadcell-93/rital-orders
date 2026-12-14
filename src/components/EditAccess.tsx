@@ -152,7 +152,7 @@ export function EditAccessCard({ edit }: { edit: ReturnType<typeof useEditState>
         ) : (
           <>
             <Text style={st.head}>{t('🔒 Price: locked')}</Text>
-            <Text style={st.line}>{t('To change the price or record a payment, ask the owner.')}</Text>
+            <Text style={st.line}>{t('To change the price, discount or deposit, ask the owner. (Recording a new payment needs no permission.)')}</Text>
             {priceRefused && !pricePending ? <Text style={st.refused}>{t('✕ Your last request was refused {0}.', [when(priceRefused)])}</Text> : null}
             {pricePending ? (
               <View style={st.waiting}>

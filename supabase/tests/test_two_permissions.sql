@@ -1,8 +1,11 @@
 \set ON_ERROR_STOP 1
-insert into auth.users values ('00000000-0000-0000-0000-00000000000a','o@x'),('00000000-0000-0000-0000-0000000000e1','e@x');
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a','o@x'),('00000000-0000-0000-0000-0000000000e1','e@x'),
+  ('00000000-0000-0000-0000-0000000000e2','h@x'),('00000000-0000-0000-0000-0000000000e3','z@x');
 insert into profiles (id, full_name, username, role, active, branch_id) values
   ('00000000-0000-0000-0000-00000000000a','Owner',null,'owner',true,null),
-  ('00000000-0000-0000-0000-0000000000e1','Rana','rana','employee',true,'rital-damour');
+  ('00000000-0000-0000-0000-0000000000e1','Rana','rana','employee',true,'rital-damour'),
+  ('00000000-0000-0000-0000-0000000000e2','Hadi','hadi','employee',true,'rital-damour'),
+  ('00000000-0000-0000-0000-0000000000e3','Zeina','zeina','employee',true,'zaatar-beirut');
 set role authenticated;
 
 -- Rana's order, 2 hours old: everything closed
@@ -56,4 +59,25 @@ do $$ begin
   begin update order_private set total = 5; raise exception 'FAIL: money changed after price access ended';
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: money locked again (%)', sqlerrm; end;
   if edit_level('11111111-1111-1111-1111-111111111111') <> 'details' then raise exception 'FAIL: level'; end if;
+end $$;
+
+-- 💵 Hadi (same branch, not the creator, no permission) records the 2nd payment: allowed, and it's in his name
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';
+insert into order_payments (order_id, amount, method, by_user, paid_at)
+values ('11111111-1111-1111-1111-111111111111', 250, 'Cash', '00000000-0000-0000-0000-00000000000a', '2020-01-01');
+select 'Hadi recorded a payment' t, amount, by_user = '00000000-0000-0000-0000-0000000000e2' as in_his_name, paid_at > now() - interval '1 minute' as dated_now
+  from order_payments where amount = 250;
+do $$ begin
+  -- but he cannot change or remove one
+  begin update order_payments set amount = 1 where amount = 250; raise exception 'FAIL: Hadi changed a payment';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: changing a payment still locked (%)', sqlerrm; end;
+  begin delete from order_payments where amount = 250; raise exception 'FAIL: Hadi removed a payment';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: removing a payment still locked'; end;
+  if not exists (select 1 from order_payments where amount = 250) then raise exception 'FAIL: payment gone'; end if;
+end $$;
+-- Zeina (another branch) cannot
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e3';
+do $$ begin
+  begin insert into order_payments (order_id, amount) values ('11111111-1111-1111-1111-111111111111', 10); raise exception 'FAIL: other branch paid';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: other branch blocked (%)', sqlerrm; end;
 end $$;

@@ -457,7 +457,8 @@ export function useLive<T>(load: () => Promise<T>, deps: unknown[], channelKey: 
 // ---------- payments (owner only) ----------
 export async function fetchPayments(orderId: string): Promise<OrderPayment[]> {
   const q = (cols: string) => supabase.from('order_payments').select(cols).eq('order_id', orderId).order('paid_at', { ascending: true });
-  let { data, error } = await q('id, order_id, amount, method, note, paid_at, reviewed_at');
+  let { data, error } = await q('id, order_id, amount, method, note, paid_at, reviewed_at, who:profiles!order_payments_by_user_fkey(full_name)');
+  if (error && /who|relationship|by_user/i.test(error.message)) ({ data, error } = await q('id, order_id, amount, method, note, paid_at, reviewed_at'));
   if (error && /reviewed_at/.test(error.message)) ({ data, error } = await q('id, order_id, amount, method, note, paid_at')); // before 0012
   if (error) throw error;
   return ((data ?? []) as unknown as OrderPayment[]).map((p) => ({ ...p, amount: Number(p.amount) }));
