@@ -19,13 +19,15 @@ export default function Jobs() {
   const router = useRouter();
   const { profile, signOut } = useAuth();
   const [tab, setTab] = useState<Tab>('waiting');
-  const [branch, setBranch] = useState<string>('all');
+  const [branchPick, setBranch] = useState<string>('');
   const [busy, setBusy] = useState<string | null>(null);
   const live = useLive(fetchWorkerOrders, [], 'worker');
   const [branches, setBranches] = useState(cachedBranches);
   useEffect(() => {
     fetchBranches().then(setBranches).catch(() => {});
   }, []);
+  // always one branch (no "All")
+  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (branches[0]?.id ?? '');
   const orders = useMemo(() => live.data ?? [], [live.data]);
 
   // 🔎 search: instantly in the app (everything on the order), plus the database for the client's
@@ -49,13 +51,13 @@ export default function Jobs() {
     const pool = [...orders, ...(server.q === query ? server.extra : [])];
     const rank = (o: Order) => (o.status === 'pending' ? 0 : o.status === 'in_stock' ? 1 : 2);
     return pool
-      .filter((o) => (branch === 'all' || o.branch_id === branch) && (orderMatches(o, query) || serverIds.has(o.id)))
+      .filter((o) => (!branch || o.branch_id === branch) && (orderMatches(o, query) || serverIds.has(o.id)))
       .sort((a, b) => rank(a) - rank(b) || (b.delivered_at ?? b.created_at).localeCompare(a.delivered_at ?? a.created_at));
   }, [query, orders, server, branch]);
   const searching = !!query;
 
   const lists = useMemo(() => {
-    const inBranch = (o: Order) => branch === 'all' || o.branch_id === branch;
+    const inBranch = (o: Order) => !branch || o.branch_id === branch;
     return {
       waiting: orders.filter((o) => o.status === 'pending' && inBranch(o)),
       stock: orders.filter((o) => o.status === 'in_stock' && inBranch(o)),
@@ -140,7 +142,7 @@ export default function Jobs() {
               <Chips
                 value={branch}
                 onChange={setBranch}
-                options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]}
+                options={branches.map((b) => ({ value: b.id, label: t(b.name) }))}
               />
             ) : null}
           </View>

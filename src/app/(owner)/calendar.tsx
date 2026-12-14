@@ -69,18 +69,21 @@ function DateCalendar({ kind, branchParam }: { kind: CalendarKind; branchParam?:
   const today = localDay(new Date());
   const [ym, setYm] = useState(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() }));
   const [selected, setSelected] = useState<string | 'late'>(today);
-  const [branch, setBranch] = useState<string>(isOwner ? branchParam || 'all' : 'all');
+  const [branchPick, setBranch] = useState<string>(branchParam || '');
+  // owner / supervisor: always one branch (no "All"); employees only get their own branch anyway
+  const [ownerBranches] = useState(() => (isOwner ? cachedBranches() : []));
+  const branch = isOwner ? (ownerBranches.some((b) => b.id === branchPick) ? branchPick : (ownerBranches[0]?.id ?? '')) : '';
 
   const days = useMemo(() => gridDays(ym.y, ym.m), [ym]);
   const live = useLive(() => fetchDeliveries(kind, days[0], days[41]), [kind, days[0]], `cal-${kind}-${days[0]}`);
 
-  const inBranch = (o: Order) => branch === 'all' || o.branch_id === branch;
+  const inBranch = (o: Order) => !branch || o.branch_id === branch;
   const isLate = (o: Order) => { const d = dateOf(o); return !!d && d < today && !isDone(o); };
   const byDay = useMemo(() => {
     const m = new Map<string, Order[]>();
     for (const o of live.data?.inRange ?? []) {
       const d = factory ? o.factory_date : o.delivery_date;
-      if (!d || !(branch === 'all' || o.branch_id === branch)) continue;
+      if (!d || !(!branch || o.branch_id === branch)) continue;
       m.set(d, [...(m.get(d) ?? []), o]);
     }
     return m;
@@ -118,7 +121,7 @@ function DateCalendar({ kind, branchParam }: { kind: CalendarKind; branchParam?:
         <Chips
           value={branch}
           onChange={setBranch}
-          options={[{ value: 'all', label: t('All branches') }, ...cachedBranches().map((b) => ({ value: b.id, label: t(b.name) }))]}
+          options={ownerBranches.map((b) => ({ value: b.id, label: t(b.name) }))}
         />
       ) : null}
 

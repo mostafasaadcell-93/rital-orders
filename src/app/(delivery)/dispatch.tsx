@@ -25,7 +25,7 @@ export default function Dispatch() {
   const live = useLive(fetchDispatchOrders, [], 'dispatch');
   const orders = useMemo(() => live.data ?? [], [live.data]);
   const [tab, setTab] = useState<Tab>('none');
-  const [branch, setBranch] = useState('all');
+  const [branchPick, setBranch] = useState('');
   const [q, setQ] = useState('');
   const [picking, setPicking] = useState<Order | null>(null);
   const [branches, setBranches] = useState(cachedBranches);
@@ -34,6 +34,8 @@ export default function Dispatch() {
       .then(setBranches)
       .catch(() => {});
   }, []);
+  // always one branch (no "All")
+  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (branches[0]?.id ?? '');
 
   // where to deliver (address + phone only)
   const [info, setInfo] = useState<Record<string, DeliveryInfo>>({});
@@ -48,7 +50,7 @@ export default function Dispatch() {
   const [today] = useState(() => localDay(new Date()));
   const [tomorrow] = useState(() => localDay(new Date(Date.now() + 864e5)));
   const lists = useMemo(() => {
-    const mine = orders.filter((o) => branch === 'all' || o.branch_id === branch);
+    const mine = orders.filter((o) => !branch || o.branch_id === branch);
     const open = mine.filter((o) => o.status !== 'delivered');
     return { none: open.filter((o) => !o.driver), set: open.filter((o) => !!o.driver), done: mine.filter((o) => o.status === 'delivered') };
   }, [orders, branch]);
@@ -127,7 +129,7 @@ export default function Dispatch() {
                 { value: 'done', label: t('📜 Delivered') },
               ]}
             />
-            <Chips value={branch} onChange={setBranch} options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]} />
+            <Chips value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
             {!live.data && !live.error ? <Loading /> : null}
           </View>
         }

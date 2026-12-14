@@ -830,4 +830,5 @@ export const AR: Record<string, string> = {
   "Rital Aramoun + Gallery Zaatar": "ريتال عرمون + غاليري زعتر",
   "💳 All": "💳 الكل",
   "💳 Paid by *": "💳 مدفوع من *",
+  "📜 Arrivals history": "📜 سجل الواردات",
 };

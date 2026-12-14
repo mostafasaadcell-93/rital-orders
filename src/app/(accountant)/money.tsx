@@ -15,9 +15,9 @@ import { friendlyError } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 import { AccountantTabs } from '@/components/AccountantTabs';
 
-type Period = 'today' | 'week' | 'month' | 'last' | 'all' | 'custom';
+type Period = 'today' | 'week' | 'month' | 'last' | 'custom';
 type Tab = 'summary' | 'payments' | 'owed';
-type Review = 'all' | 'todo' | 'done';
+type Review = 'todo' | 'done';
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -54,7 +54,7 @@ export default function Money() {
   const [period, setPeriod] = useState<Period>('month');
   const [from, setFrom] = useState(ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
   const [to, setTo] = useState(ymd(new Date()));
-  const [branch, setBranch] = useState('all');
+  const [branchPick, setBranch] = useState('');
   const [tab, setTab] = useState<Tab>('summary');
   const [review, setReview] = useState<Review>('todo');
   const [busy, setBusy] = useState<string | null>(null);
@@ -79,9 +79,11 @@ export default function Money() {
     for (const o of book?.orders ?? []) m.set(o.branch_id, o.branchName);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [book]);
+  // always one branch (no "All")
+  const branch = branches.some(([id]) => id === branchPick) ? branchPick : (branches[0]?.[0] ?? '');
 
   const v = useMemo(() => {
-    const okBranch = (b: string) => branch === 'all' || b === branch;
+    const okBranch = (b: string) => !branch || b === branch;
     const orders = (book?.orders ?? []).filter((o) => okBranch(o.branch_id));
     const rows = (book?.rows ?? []).filter((x) => okBranch(x.order.branch_id) && inRange(x.at, r));
     const sold = orders.filter((o) => inRange(o.created_at, r));
@@ -111,7 +113,7 @@ export default function Money() {
     };
   }, [book, branch, r, branches]);
 
-  const shownRows = v.rows.filter((x) => (review === 'all' ? true : review === 'todo' ? !x.reviewedAt : !!x.reviewedAt));
+  const shownRows = v.rows.filter((x) => (review === 'todo' ? !x.reviewedAt : !!x.reviewedAt));
 
   async function tick(x: BookRow) {
     const on = !x.reviewedAt;
@@ -131,16 +133,14 @@ export default function Money() {
     const stamp = ymd(new Date());
     try {
       if (which === 'payments') await saveCsv(`Rital payments ${stamp}.csv`, paymentsCsv(v.rows));
-      else await saveCsv(`Rital orders ${stamp}.csv`, ordersCsv((book?.orders ?? []).filter((o) => branch === 'all' || o.branch_id === branch)));
+      else await saveCsv(`Rital orders ${stamp}.csv`, ordersCsv((book?.orders ?? []).filter((o) => !branch || o.branch_id === branch)));
     } catch (e) {
       say(t('Could not make the file'), friendlyError(e));
     }
   }
 
   const periodLabel =
-    period === 'all'
-      ? t('All time')
-      : period === 'custom'
+    period === 'custom'
         ? t('{0} → {1}', [dayOnly(from), dayOnly(to)])
         : { today: t('Today'), week: t('This week'), month: t('This month'), last: t('Last month') }[period];
 
@@ -185,7 +185,6 @@ export default function Money() {
           { value: 'week', label: t('This week') },
           { value: 'month', label: t('This month') },
           { value: 'last', label: t('Last month') },
-          { value: 'all', label: t('All time') },
           { value: 'custom', label: t('📅 Dates') },
         ]}
       />
@@ -199,7 +198,7 @@ export default function Money() {
           </View>
         </View>
       ) : null}
-      <Chips value={branch} onChange={setBranch} options={[{ value: 'all', label: t('All branches') }, ...branches.map(([id, name]) => ({ value: id, label: t(name) }))]} />
+      <Chips value={branch} onChange={setBranch} options={branches.map(([id, name]) => ({ value: id, label: t(name) }))} />
       <View style={{ height: 4 }} />
       <Chips
         value={tab}
@@ -248,19 +247,6 @@ export default function Money() {
             ))}
           </Card>
 
-          {branch === 'all' ? (
-            <Card>
-              <Text style={st.cardTitle}>{t('🏬 By branch')}</Text>
-              {v.perBranch.map((b) => (
-                <View key={b.id} style={st.line}>
-                  <Text style={st.lineK}>{t(b.name)}</Text>
-                  <Text style={st.lineSmall}>
-                    {t('Sales {0} · In {1}', [money(b.sales), money(b.collected)])}
-                  </Text>
-                </View>
-              ))}
-            </Card>
-          ) : null}
 
           <Card>
             <Text style={st.cardTitle}>{t('✓ Review progress')}</Text>
@@ -291,7 +277,6 @@ export default function Money() {
             options={[
               { value: 'todo', label: t('⏳ Not checked ({0})', [v.rows.length - v.reviewed]) },
               { value: 'done', label: t('✓ Checked ({0})', [v.reviewed]) },
-              { value: 'all', label: t('All ({0})', [v.rows.length]) },
             ]}
           />
           {!shownRows.length ? <Empty title={review === 'todo' ? t('Everything is checked 🎉') : t('Nothing here')} text={periodLabel} /> : null}

@@ -18,14 +18,14 @@ import { t, tn } from '@/lib/i18n';
 import { LangToggle } from '@/components/Lang';
 import { DriverPicker } from '@/components/DriverPicker';
 
-type Filter = 'all' | OrderStatus | 'owed';
+type Filter = OrderStatus | 'owed';
 
 export default function Orders() {
   const router = useRouter();
   const { branchId, profile, signOut } = useAuth();
   const isEmployee = profile?.role === 'employee';
   const branch = cachedBranches().find((b) => b.id === branchId);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('pending');
   const [q, setQ] = useState('');
   const [driverFor, setDriverFor] = useState<Order | null>(null);
   const canChooseDriver = ownerLike(profile?.role); // + the 🚚 delivery supervisor in his own screen
@@ -80,7 +80,7 @@ export default function Orders() {
     const pool = query && server.q === query ? [...orders, ...server.extra] : orders;
     return pool.filter(
       (o) =>
-        (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
+        (filter === 'owed' ? owes(o) : o.status === filter) &&
         (!query || orderMatches(o, query) || hits.has(o.id)),
     );
   }, [orders, filter, query, owes, server]);
@@ -181,7 +181,6 @@ export default function Orders() {
               value={filter}
               onChange={setFilter}
               options={[
-                { value: 'all', label: t('All {0}', [counts.all]) },
                 { value: 'pending', label: t('Pending {0}', [counts.pending]) },
                 { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
                 { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },

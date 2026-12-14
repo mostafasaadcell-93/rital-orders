@@ -22,7 +22,7 @@ export default function StockWatch() {
   const { signOut } = useAuth();
   const live = useLive(fetchWorkerOrders, [], 'accountant-stock');
   const [tab, setTab] = useState<Tab>('waiting');
-  const [branch, setBranch] = useState('all');
+  const [branchPick, setBranch] = useState('');
   const [q, setQ] = useState('');
 
   const orders = useMemo(() => live.data ?? [], [live.data]);
@@ -31,11 +31,13 @@ export default function StockWatch() {
     for (const o of orders) m.set(o.branch_id, o.branch?.name ?? o.branch_id);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [orders]);
+  // always one branch (no "All")
+  const branch = branches.some(([id]) => id === branchPick) ? branchPick : (branches[0]?.[0] ?? '');
 
   const lists = useMemo(() => {
     const s = q.trim().toLowerCase();
     const ok = (o: Order) =>
-      (branch === 'all' || o.branch_id === branch) &&
+      (!branch || o.branch_id === branch) &&
       (!s || orderMatches(o, s));
     return {
       waiting: orders.filter((o) => o.status === 'pending' && ok(o)),
@@ -101,7 +103,7 @@ export default function StockWatch() {
                 { value: 'done', label: t('📜 History') },
               ]}
             />
-            <Chips value={branch} onChange={setBranch} options={[{ value: 'all', label: t('All branches') }, ...branches.map(([id, name]) => ({ value: id, label: t(name) }))]} />
+            <Chips value={branch} onChange={setBranch} options={branches.map(([id, name]) => ({ value: id, label: t(name) }))} />
             {live.error ? <Banner tone="error" text={live.error} /> : null}
             {!live.data && !live.error ? <Loading /> : null}
             {live.data && !shown.length ? <Empty title={t('Nothing here')} /> : null}
