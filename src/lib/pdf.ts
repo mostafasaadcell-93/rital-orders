@@ -111,7 +111,7 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
   // phones: show the full A4 page (zoomed out, pinch to zoom) instead of squeezing it into the phone's width
   if (screen.width < 700) {
     var vp = document.querySelector('meta[name=viewport]');
-    if (vp) vp.setAttribute('content', 'width=820');
+    if (vp) vp.setAttribute('content', 'width=794'); // exactly one A4 page wide: printing / saving never cuts the right side
     document.documentElement.classList.add('phone');
   }
   function goBack() {

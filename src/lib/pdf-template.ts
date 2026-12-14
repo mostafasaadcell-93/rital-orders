@@ -180,6 +180,10 @@ export function orderSheetHtml(
 <style>
   @page { size: A4; margin: 0; }
   html, body { margin: 0; padding: 0; }
+  /* iPhone must not enlarge text on its own (it made lines wider than the page) */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* printing / saving as PDF: the sheet is exactly A4 minus its margins, whatever the phone's screen */
+  @media print { html, body { width: 210mm; } .sheet { width: calc(210mm - 18mm) !important; margin: 9mm !important; } }
   .sheet { box-sizing: border-box; margin: 9mm; min-height: calc(297mm - 18mm - 2px); border: 1.5px solid var(--frame); border-radius: 12px;
            padding: 7mm 7mm 6mm; display: flex; flex-direction: column; }
   .sheet-bottom { margin-top: auto; }
