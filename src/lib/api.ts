@@ -499,6 +499,67 @@ export async function fetchBranchMoney(branchId: string, orders: Order[]): Promi
   return out;
 }
 
+// ---------- 🧾 order history of one employee (who created = who sold) ----------
+export type SoldOrder = {
+  id: string;
+  order_no: string | null;
+  client_name: string;
+  title: string;
+  status: OrderStatus;
+  branch_id: string;
+  created_at: string;
+  delivered_at: string | null;
+  total: number; // what the client pays (products - discount + delivery)
+  paid: number;
+  balance: number;
+  currency: string;
+};
+export async function fetchSoldOrders(userId: string): Promise<SoldOrder[]> {
+  type Row = {
+    id: string;
+    order_no: string | null;
+    client_name: string;
+    title: string;
+    status: OrderStatus;
+    branch_id: string;
+    created_at: string;
+    delivered_at: string | null;
+    items: { id: string; qty: number }[];
+    priv: { total: number | null; discount: number; delivery_fee: number; deposit: number; item_prices: Record<string, number> | null; currency: string | null } | null;
+    payments: { amount: number }[];
+  };
+  const rows = await fetchAllRows<Row>((a, b) =>
+    supabase
+      .from('orders')
+      .select(
+        'id, order_no, client_name, title, status, branch_id, created_at, delivered_at, items:order_items(id, qty), priv:order_private(total, discount, delivery_fee, deposit, item_prices, currency), payments:order_payments(amount)',
+      )
+      .eq('created_by', userId)
+      .order('created_at', { ascending: false })
+      .range(a, b) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
+  );
+  return rows.map((r) => {
+    const p = Array.isArray(r.priv) ? (r.priv[0] ?? null) : r.priv;
+    const products = p ? productsTotal({ total: p.total, item_prices: p.item_prices ?? {} }, r.items ?? []) : 0;
+    const total = p ? products - Number(p.discount) + Number(p.delivery_fee) : 0;
+    const paid = p ? Number(p.deposit) + (r.payments ?? []).reduce((n, x) => n + Number(x.amount), 0) : 0;
+    return {
+      id: r.id,
+      order_no: r.order_no,
+      client_name: r.client_name,
+      title: r.title,
+      status: r.status,
+      branch_id: r.branch_id,
+      created_at: r.created_at,
+      delivered_at: r.delivered_at,
+      total,
+      paid,
+      balance: Math.round((total - paid) * 100) / 100,
+      currency: p?.currency ?? 'USD',
+    };
+  });
+}
+
 // ---------- activity (owner) ----------
 export const OWNER_ALERT_KINDS = ['taken', 'in_stock', 'delivered', 'item_received', 'item_unreceived', 'item_issue', 'note', 'delivery_undone', 'pending'];
 

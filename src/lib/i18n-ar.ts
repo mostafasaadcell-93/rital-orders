@@ -861,4 +861,13 @@ export const AR: Record<string, string> = {
   "🔒 Phone 1 *": "🔒 الهاتف 1 *",
   "🔒 Phone 2 (optional)": "🔒 الهاتف 2 (اختياري)",
   "When the factory brings it to the stock. Printed on the factory PDF only, never on the client PDF.": "متى يُحضره المصنع إلى المستودع. يُطبع على PDF المصنع فقط، أبداً على PDF الزبون.",
+  "Clients still owe": "المتبقي على الزبائن",
+  "Every order this person creates shows here, delivered ones too.": "كل طلب ينشئه هذا الشخص يظهر هنا، حتى المسلّمة.",
+  "No employees in this branch yet.": "لا يوجد موظفون في هذا الفرع بعد.",
+  "Not delivered yet": "لم يُسلّم بعد",
+  "This year": "هذه السنة",
+  "left": "غادر",
+  "🔎 Search: client, order number, product...": "🔎 ابحث: زبون، رقم طلب، منتج...",
+  "🧾 My orders": "🧾 طلباتي",
+  "🧾 Order history": "🧾 سجل الطلبات",
 };

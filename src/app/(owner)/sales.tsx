@@ -1,0 +1,219 @@
+// 🧾 Order history: every order one employee created (= sold), delivered ones too, newest first, by month.
+//   Employee: their own orders ("My orders").
+//   Owner / supervisor: choose the branch, then the employee (no "All": one person at a time).
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Banner, Card, Chips, Empty, Loading, StatusPill } from '@/components/ui';
+import { cachedBranches, fetchBranches, fetchSoldOrders, fetchWorkers, useLive, type SoldOrder } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { money, monthYear, when } from '@/lib/format';
+import { t, tn } from '@/lib/i18n';
+import { norm } from '@/lib/search';
+import { friendlyError } from '@/lib/supabase';
+import { C, R } from '@/lib/theme';
+import { ownerLike, type Branch, type Profile } from '@/lib/types';
+
+export default function OrderHistory() {
+  const router = useRouter();
+  const { profile } = useAuth();
+  const isOwner = ownerLike(profile?.role);
+  const params = useLocalSearchParams<{ user?: string; branch?: string }>();
+
+  // owner / supervisor: branch -> employee
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches);
+  const [team, setTeam] = useState<Profile[]>([]);
+  const [branchPick, setBranchPick] = useState(params.branch ?? ''); // opens on the branch you were looking at
+  const [userPick, setUserPick] = useState(params.user ?? '');
+  useEffect(() => {
+    if (!isOwner) return;
+    fetchBranches()
+      .then(setBranches)
+      .catch(() => {});
+    fetchWorkers()
+      .then((all) => setTeam(all.filter((p) => p.role === 'employee')))
+      .catch(() => {});
+  }, [isOwner]);
+  const picked = team.find((p) => p.id === userPick);
+  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (picked?.branch_id ?? branches[0]?.id ?? '');
+  const people = team.filter((p) => p.branch_id === branch).sort((a, b) => Number(!!a.removed_at) - Number(!!b.removed_at));
+  const userId = isOwner ? (people.some((p) => p.id === userPick) ? userPick : (people[0]?.id ?? '')) : (profile?.id ?? '');
+  const person = isOwner ? people.find((p) => p.id === userId) : profile;
+
+  const live = useLive(() => (userId ? fetchSoldOrders(userId) : Promise.resolve([] as SoldOrder[])), [userId], `sold-${userId}`, 'orders');
+  const [q, setQ] = useState('');
+  const all = useMemo(() => live.data ?? [], [live.data]);
+  const list = useMemo(() => {
+    const words = norm(q).split(' ').filter(Boolean);
+    if (!words.length) return all;
+    return all.filter((o) => {
+      const h = norm([o.order_no, o.client_name, o.title].filter(Boolean).join(' '));
+      return words.every((w) => h.includes(w));
+    });
+  }, [all, q]);
+
+  // the numbers: this month / this year / still open / still owed
+  const [now] = useState(() => new Date());
+  const stats = useMemo(() => {
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const month = all.filter((o) => {
+      const d = new Date(o.created_at);
+      return d.getFullYear() === y && d.getMonth() === m;
+    });
+    const year = all.filter((o) => new Date(o.created_at).getFullYear() === y);
+    return {
+      monthCount: month.length,
+      monthSold: month.reduce((n, o) => n + o.total, 0),
+      yearCount: year.length,
+      yearSold: year.reduce((n, o) => n + o.total, 0),
+      open: all.filter((o) => o.status !== 'delivered').length,
+      owed: all.reduce((n, o) => n + Math.max(0, o.balance), 0),
+    };
+  }, [all, now]);
+
+  // grouped by month
+  const sections = useMemo(() => {
+    const m = new Map<string, { title: string; data: SoldOrder[]; sold: number }>();
+    for (const o of list) {
+      const d = new Date(o.created_at);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      const s = m.get(key) ?? { title: monthYear(d.getFullYear(), d.getMonth()), data: [], sold: 0 };
+      s.data.push(o);
+      s.sold += o.total;
+      m.set(key, s);
+    }
+    return [...m.values()];
+  }, [list]);
+
+  const title = isOwner ? t('🧾 Order history') : t('🧾 My orders');
+  return (
+    <>
+      <Stack.Screen options={{ title }} />
+      <SectionList
+        sections={sections}
+        keyExtractor={(o) => o.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={<RefreshControl refreshing={live.refreshing} onRefresh={live.pullToRefresh} tintColor={C.wine} />}
+        ListHeaderComponent={
+          <View style={{ gap: 12, marginBottom: 6 }}>
+            {isOwner ? (
+              <>
+                <Chips
+                  value={branch}
+                  onChange={(b) => {
+                    setBranchPick(b);
+                    setUserPick('');
+                  }}
+                  options={branches.map((b) => ({ value: b.id, label: t(b.name) }))}
+                />
+                {people.length ? (
+                  <Chips
+                    value={userId}
+                    onChange={setUserPick}
+                    options={people.map((p) => ({ value: p.id, label: `👤 ${p.full_name}${p.removed_at ? ` (${t('left')})` : ''}` }))}
+                  />
+                ) : (
+                  <Text style={st.muted}>{t('No employees in this branch yet.')}</Text>
+                )}
+              </>
+            ) : null}
+            {person ? (
+              <Card>
+                <Text style={st.who}>👤 {person.full_name}</Text>
+                <View style={st.grid}>
+                  <Stat label={t('This month')} big={tn(stats.monthCount, '1 order', '{0} orders')} small={money(stats.monthSold)} />
+                  <Stat label={t('This year')} big={tn(stats.yearCount, '1 order', '{0} orders')} small={money(stats.yearSold)} />
+                </View>
+                <View style={[st.grid, { marginTop: 10 }]}>
+                  <Stat label={t('Not delivered yet')} big={String(stats.open)} />
+                  <Stat label={t('Clients still owe')} big={money(stats.owed)} warn={stats.owed > 0.001} />
+                </View>
+              </Card>
+            ) : null}
+            {userId ? (
+              <TextInput
+                value={q}
+                onChangeText={setQ}
+                placeholder={t('🔎 Search: client, order number, product...')}
+                placeholderTextColor="#A9A1A0"
+                style={st.search}
+                autoCorrect={false}
+              />
+            ) : null}
+            {live.error && !live.data ? <Banner tone="warn" text={friendlyError(live.error)} /> : null}
+            {userId && !live.data && !live.error ? <Loading /> : null}
+          </View>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={st.month}>
+            <Text style={st.monthName}>{section.title}</Text>
+            <Text style={st.monthSub}>
+              {tn(section.data.length, '1 order', '{0} orders')} · {money(section.sold)}
+            </Text>
+          </View>
+        )}
+        renderItem={({ item: o }) => (
+          <Card onPress={() => router.push(`/order/${o.id}`)}>
+            <View style={st.top}>
+              <Text style={st.no}>{o.order_no ?? '—'}</Text>
+              <StatusPill status={o.status} />
+            </View>
+            <Text style={st.client}>{o.client_name}</Text>
+            <Text style={st.title} numberOfLines={1}>
+              {o.title}
+            </Text>
+            <View style={[st.top, { marginTop: 6 }]}>
+              <Text style={st.meta}>{when(o.created_at)}</Text>
+              <Text style={st.total}>{money(o.total, o.currency)}</Text>
+            </View>
+            {o.total > 0 ? (
+              o.balance > 0.001 ? (
+                <Text style={[st.pay, { color: o.status === 'delivered' ? C.danger : '#8A5A00' }]}>{t('💰 Owes {0}', [money(o.balance, o.currency)])}</Text>
+              ) : (
+                <Text style={[st.pay, { color: '#1E7A43' }]}>{t('✓ Paid')}</Text>
+              )
+            ) : null}
+          </Card>
+        )}
+        ListEmptyComponent={
+          live.data ? <Empty title={q ? t('Nothing found') : t('No orders yet')} text={q ? undefined : t('Every order this person creates shows here, delivered ones too.')} /> : undefined
+        }
+      />
+    </>
+  );
+}
+
+function Stat({ label, big, small, warn }: { label: string; big: string; small?: string; warn?: boolean }) {
+  return (
+    <View style={st.stat}>
+      <Text style={st.statLabel}>{label}</Text>
+      <Text style={[st.statBig, warn && { color: C.danger }]}>{big}</Text>
+      {small ? <Text style={st.statSmall}>{small}</Text> : null}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  who: { fontSize: 18, fontWeight: '800', color: C.ink, marginBottom: 10 },
+  grid: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, backgroundColor: C.sandSoft, borderRadius: R.md, padding: 12 },
+  statLabel: { fontSize: 12, color: C.muted, fontWeight: '700' },
+  statBig: { fontSize: 19, fontWeight: '900', color: C.ink, marginTop: 4 },
+  statSmall: { fontSize: 14, fontWeight: '700', color: C.wine, marginTop: 2 },
+  search: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, backgroundColor: C.white, color: C.ink },
+  month: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14, marginBottom: 8 },
+  monthName: { fontSize: 16, fontWeight: '800', color: C.wine },
+  monthSub: { fontSize: 13, color: C.muted, fontWeight: '700' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  no: { fontSize: 16, fontWeight: '800', color: C.wine },
+  client: { fontSize: 16, fontWeight: '700', color: C.ink, marginTop: 4 },
+  title: { fontSize: 14, color: C.muted, marginTop: 2 },
+  meta: { fontSize: 12, color: C.muted },
+  total: { fontSize: 15, fontWeight: '800', color: C.ink },
+  pay: { fontSize: 13, fontWeight: '800', marginTop: 4 },
+  muted: { color: C.muted, fontSize: 14 },
+});

@@ -150,7 +150,10 @@ export default function Orders() {
         ListHeaderComponent={
           <View>
             {live.error && !live.data ? <Banner tone="warn" text={t('No internet: showing what is saved on this phone.')} /> : null}
-            <Btn title={t('📥 Warehouse arrivals')} kind="soft" style={{ marginBottom: 12 }} onPress={() => router.push('/warehouse')} />
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+              <Btn title={t('📥 Warehouse')} kind="soft" style={{ flex: 1 }} onPress={() => router.push('/warehouse')} />
+              <Btn title={isEmployee ? t('🧾 My orders') : t('🧾 Order history')} kind="soft" style={{ flex: 1 }} onPress={() => router.push(`/sales?branch=${branchId ?? ''}`)} />
+            </View>
             {waiting.map((j) => (
               <Card key={j.draft.id} style={st.waiting} onPress={() => router.push(`/order/edit/${j.draft.id}`)}>
                 <Text style={st.waitTitle}>{isNetworkMessage(j.lastError) ? t('⏳ Waiting for internet') : t('⚠️ Not uploaded yet')}</Text>
