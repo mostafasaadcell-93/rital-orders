@@ -10,6 +10,7 @@ export function orderToDraft(o: Order, p: OrderPrivate | null): DraftOrder {
     branch_id: o.branch_id,
     client_name: o.client_name,
     client_phone: p?.client_phone ?? '',
+    client_phone2: p?.client_phone2 ?? '',
     client_address: p?.client_address ?? '',
     title: o.title,
     notes: o.notes ?? '',

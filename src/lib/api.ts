@@ -126,7 +126,7 @@ export async function fetchDispatchOrders(): Promise<Order[]> {
   return [...(open.data as unknown as Order[]), ...(done.data as unknown as Order[])].map(sortItems);
 }
 // where to deliver: address + phone only, never prices (0023)
-export type DeliveryInfo = { client_phone: string | null; client_address: string | null };
+export type DeliveryInfo = { client_phone: string | null; client_phone2?: string | null; client_address: string | null };
 export async function fetchDeliveryInfo(ids: string[]): Promise<Record<string, DeliveryInfo>> {
   const out: Record<string, DeliveryInfo> = {};
   for (let i = 0; i < ids.length; i += 500) {

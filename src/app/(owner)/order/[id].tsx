@@ -139,19 +139,16 @@ export default function OwnerOrder() {
       <Section title={t('Client')}>
         <Card>
           <Text style={st.client}>{order.client_name}</Text>
-          {priv?.client_phone ? <Text style={st.line}>📞 {priv.client_phone}</Text> : null}
           {priv?.client_address ? <Text style={st.line}>📍 {priv.client_address}</Text> : null}
-          {priv?.client_phone ? (
-            <View style={[st.actions, { marginTop: 10, marginBottom: 0 }]}>
-              <Btn title={t('Call')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${priv.client_phone}`)} />
-              <Btn
-                title={t('WhatsApp')}
-                kind="soft"
-                style={{ flex: 1 }}
-                onPress={() => Linking.openURL(`https://wa.me/${waNumber(priv.client_phone!)}`)}
-              />
+          {[priv?.client_phone, priv?.client_phone2].filter((n): n is string => !!n).map((n, k) => (
+            <View key={k} style={{ marginTop: 10 }}>
+              <Text style={st.line}>📞 {n}{priv?.client_phone2 ? `  (${t('Phone {0}', [k + 1])})` : ''}</Text>
+              <View style={[st.actions, { marginTop: 6, marginBottom: 0 }]}>
+                <Btn title={t('Call')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${n}`)} />
+                <Btn title={t('WhatsApp')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`https://wa.me/${waNumber(n)}`)} />
+              </View>
             </View>
-          ) : null}
+          ))}
         </Card>
       </Section>
 

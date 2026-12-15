@@ -22,7 +22,7 @@ function field(label: string, value: unknown) {
   return `<div class="f"><span class="k">${label}</span>${lines.map((l) => `<div class="ln" dir="auto">${esc(l)}</div>`).join('')}</div>`;
 }
 
-// no delivery date on any PDF (client or factory): it's for the team only (📅 Delivery calendar)
+// the client PDF never shows a delivery date; the factory PDF shows the 🏭 factory delivery date (when to bring it to our stock)
 type HeadCtx = { no: string; date: string; branch: string; title: string };
 type Theme = {
   brand: string;
@@ -220,6 +220,7 @@ export function orderSheetHtml(
   table.tot td { padding: 4px 10px; } table.tot td:last-child { text-align: right; font-weight: 600; }
   table.tot tr.big td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 14px; font-weight: 800; }
   table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 13px; padding: 7px 10px; }
+  .due-date { margin-top: 7px; padding: 5px 9px; border-radius: 6px; background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 12.5px; display: inline-block; }
   .sign { display: flex; gap: 40px; margin-top: 34px; page-break-inside: avoid; }
   .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 5px; color: var(--muted); font-size: 10.5px; }
   .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -236,12 +237,12 @@ export function orderSheetHtml(
     fac
       ? `<div class="boxes">
     <div class="box"><h3>Client</h3><div><b>${esc(order.client_name)}</b>${order.seller?.full_name ? `<br>Seller: ${esc(order.seller.full_name)}` : ''}<br>${items.length} product${items.length === 1 ? '' : 's'} to prepare</div></div>
-    <div class="box"><h3>Factory</h3><div><b>${esc(fac.name)}</b>${fac.nameAr ? `<br><b dir="rtl">${esc(fac.nameAr)}</b>` : ''}<br>For ${esc(brand)} · ${esc(order.branch?.name ?? '')}</div></div>
+    <div class="box"><h3>Factory</h3><div><b>${esc(fac.name)}</b>${fac.nameAr ? `<br><b dir="rtl">${esc(fac.nameAr)}</b>` : ''}<br>For ${esc(brand)} · ${esc(order.branch?.name ?? '')}${order.factory_date ? `<div class="due-date">Delivery date: ${shortDate(new Date(`${order.factory_date}T12:00:00`), 'en')}</div>` : ''}</div></div>
   </div>`
       : `<div class="boxes">
     <div class="box"><h3>Client</h3><div>
       <b>${esc(order.client_name)}</b>
-      ${priv?.client_phone ? `<br>${esc(priv.client_phone)}` : ''}
+      ${priv?.client_phone ? `<br>${esc(priv.client_phone)}` : ''}${priv?.client_phone2 ? ` · ${esc(priv.client_phone2)}` : ''}
       ${priv?.client_address ? `<br>${escLines(priv.client_address)}` : ''}
     </div></div>
     <div class="box"><h3>Order</h3><div>

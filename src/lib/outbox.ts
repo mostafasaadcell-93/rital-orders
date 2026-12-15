@@ -181,6 +181,7 @@ async function syncOne(orderId: string) {
   const { error: privErr } = await supabase.from('order_private').upsert({
     order_id: d.id,
     client_phone: d.client_phone.trim() || null,
+    client_phone2: (d.client_phone2 ?? '').trim() || null,
     client_address: d.client_address.trim() || null,
     owner_notes: d.owner_notes.trim() || null,
     total: num(d.total ?? ''), // ONE price for all the products

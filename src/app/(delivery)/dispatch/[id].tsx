@@ -49,12 +49,15 @@ export default function DispatchOrder() {
       <Card>
         <Text style={st.section}>{t('📍 Where to deliver')}</Text>
         <Text style={st.addr}>{info?.client_address || t('No address written on this order.')}</Text>
-        {info?.client_phone ? (
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-            <Btn title={t('📞 Call client')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${info.client_phone}`)} />
-            <Btn title={t('💬 WhatsApp')} kind="ghost" style={{ flex: 1 }} onPress={() => Linking.openURL(`https://wa.me/${waNumber(info.client_phone!)}`)} />
+        {[info?.client_phone, info?.client_phone2].filter((n): n is string => !!n).map((n, k) => (
+          <View key={k} style={{ marginTop: 10 }}>
+            {info?.client_phone2 ? <Text style={st.line}>📞 {n}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+              <Btn title={t('📞 Call client')} kind="soft" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${n}`)} />
+              <Btn title={t('💬 WhatsApp')} kind="ghost" style={{ flex: 1 }} onPress={() => Linking.openURL(`https://wa.me/${waNumber(n)}`)} />
+            </View>
           </View>
-        ) : null}
+        ))}
         {o.notes ? <Text style={[st.line, { color: C.ink }]}>📝 {o.notes}</Text> : null}
       </Card>
 

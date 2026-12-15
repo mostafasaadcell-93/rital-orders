@@ -856,4 +856,9 @@ export const AR: Record<string, string> = {
   "🔒 The order details are locked: only the prices can be changed now. To change them, tap \"✏️ Ask to edit the order\".": "🔒 تفاصيل الطلب مقفلة: يمكن تعديل الأسعار فقط الآن. لتعديلها، اضغط \"✏️ اطلب إذن تعديل الطلب\".",
   "🔓 Given by {0}": "🔓 أعطاه {0}",
   "To change the price, discount or deposit, ask the owner. (Recording a new payment needs no permission.)": "لتعديل السعر أو الحسم أو العربون، اطلب من المالك. (تسجيل دفعة جديدة لا يحتاج إذناً.)",
+  "Enter the client phone number (Phone 1).": "أدخل رقم هاتف الزبون (الهاتف 1).",
+  "Phone {0}": "هاتف {0}",
+  "🔒 Phone 1 *": "🔒 الهاتف 1 *",
+  "🔒 Phone 2 (optional)": "🔒 الهاتف 2 (اختياري)",
+  "When the factory brings it to the stock. Printed on the factory PDF only, never on the client PDF.": "متى يُحضره المصنع إلى المستودع. يُطبع على PDF المصنع فقط، أبداً على PDF الزبون.",
 };

@@ -27,6 +27,7 @@ export const newDraft = (branchId: string): DraftOrder => ({
   branch_id: branchId,
   client_name: '',
   client_phone: '',
+  client_phone2: '',
   client_address: '',
   title: '',
   notes: '',
@@ -163,6 +164,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
 
   function submit() {
     if (!d.client_name.trim()) return fail(t('Enter the client name.'));
+    if (!detailsLocked && !d.client_phone.trim()) return fail(t('Enter the client phone number (Phone 1).'));
     if (!d.items.length) return fail(t('Add at least one item.'));
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
@@ -188,7 +190,8 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
         <View pointerEvents={detailsLocked ? 'none' : 'auto'} style={detailsLocked ? { opacity: 0.45 } : undefined}>
         <Section title={t('Client')}>
           <Field label={t('Client name *')} value={d.client_name} onChangeText={(v) => set('client_name', v)} placeholder={t('Full name')} />
-          <Field label={t('🔒 Phone')} value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
+          <Field label={t('🔒 Phone 1 *')} value={d.client_phone} onChangeText={(v) => set('client_phone', v)} keyboardType="phone-pad" placeholder="+961 ..." />
+          <Field label={t('🔒 Phone 2 (optional)')} value={d.client_phone2 ?? ''} onChangeText={(v) => set('client_phone2', v)} keyboardType="phone-pad" placeholder="+961 ..." />
           <Field lines label={t('🔒 Address')} value={d.client_address} onChangeText={(v) => set('client_address', v)} placeholder={t('Area, street, building')} />
         </Section>
 
@@ -209,7 +212,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
           />
           <DateField
             label={t('🏭 Factory delivery date')}
-            hint={t('When the factory brings it to the stock. Never printed on a PDF.')}
+            hint={t('When the factory brings it to the stock. Printed on the factory PDF only, never on the client PDF.')}
             value={d.factory_date ?? ''}
             onChange={(v) => set('factory_date', v)}
           />

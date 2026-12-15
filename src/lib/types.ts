@@ -70,6 +70,7 @@ export type Order = {
 export type OrderPrivate = {
   order_id: string;
   client_phone: string | null;
+  client_phone2?: string | null; // 📞 second number, optional (0031)
   client_address: string | null;
   owner_notes: string | null;
   total?: number | null; // ONE price for all the products (0024)
@@ -134,6 +135,7 @@ export type DraftOrder = {
   branch_id: string;
   client_name: string;
   client_phone: string;
+  client_phone2?: string;
   client_address: string;
   title: string;
   notes: string;

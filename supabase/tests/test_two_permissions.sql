@@ -92,3 +92,14 @@ do $$ begin
     raise exception 'FAIL: name/time changed on correction'; end if;
   if exists (select 1 from order_payments where amount = 77) then raise exception 'FAIL: owner payment kept a fake name/time'; end if;
 end $$;
+
+-- 📞 0031: second phone — locked like the details, searchable
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+update order_private set client_phone = '03 111 222', client_phone2 = '+961 71 999 888';
+select 'search by phone 2' t, count(*) from search_orders('71999888');
+do $$ begin if (select count(*) from search_orders('71999888')) <> 1 then raise exception 'FAIL: phone 2 not searchable'; end if; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000e2';
+do $$ begin
+  begin update order_private set client_phone2 = '70 000 000'; raise exception 'FAIL: phone 2 changed without permission';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: phone 2 locked (%)', sqlerrm; end;
+end $$;
