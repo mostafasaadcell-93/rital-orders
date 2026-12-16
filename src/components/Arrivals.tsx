@@ -15,6 +15,7 @@ import { getLang, t, tn } from '@/lib/i18n';
 import { pickPhotos } from '@/lib/photos';
 import { norm } from '@/lib/search';
 import { friendlyError } from '@/lib/supabase';
+import { GALLERIES, galleryName } from '@/lib/galleries';
 import { C, R } from '@/lib/theme';
 import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type PaidBy, type Factory, type SendTarget, type StockArrival, type StockArrivalItem, type StockMove } from '@/lib/types';
 import { FactoryField } from './FactoryPicker';
@@ -290,7 +291,12 @@ function ArrivalItemCard({ i, n, onChanged }: { i: StockArrivalItem; n: number; 
   const moves = i.moves ?? [];
 
   async function undo(m: StockMove) {
-    const where = m.kind === 'showroom' ? t(m.branch?.name ?? m.to_branch) : `${m.order_no ?? ''} · ${m.client_name ?? ''}`;
+    const where =
+      m.kind === 'showroom'
+        ? t(m.branch?.name ?? m.to_branch ?? '')
+        : m.kind === 'gallery'
+          ? t(galleryName(m.to_place))
+          : `${m.order_no ?? ''} · ${m.client_name ?? ''}`;
     const extra = m.kind === 'client' ? t('The product goes back to ⏳ waiting on that order.') : '';
     if (!(await ask(t('Undo this send-out?'), `${m.qty} → ${where}\n${t('The pieces come back to the warehouse.')} ${extra}`.trim(), t('↩️ Undo')))) return;
     try {
@@ -323,8 +329,10 @@ function ArrivalItemCard({ i, n, onChanged }: { i: StockArrivalItem; n: number; 
             <View key={m.id} style={[st.move, m.undone_at ? { opacity: 0.55 } : null]}>
               <Text style={[st.moveMain, m.undone_at ? { textDecorationLine: 'line-through' } : null]}>
                 {m.kind === 'showroom'
-                  ? t('🏬 {0} → {1} showroom', [m.qty, t(m.branch?.name ?? m.to_branch)])
-                  : t('👤 {0} → {1} · {2}', [m.qty, m.order_no ?? '', m.client_name ?? ''])}
+                  ? t('🏬 {0} → {1} showroom', [m.qty, t(m.branch?.name ?? m.to_branch ?? '')])
+                  : m.kind === 'gallery'
+                    ? t('🖼️ {0} → {1}', [m.qty, t(galleryName(m.to_place))])
+                    : t('👤 {0} → {1} · {2}', [m.qty, m.order_no ?? '', m.client_name ?? ''])}
               </Text>
               <Text style={st.moveSub}>
                 {t('by {0}', [m.who?.full_name ?? '—'])} · {when(m.at)}
@@ -354,7 +362,8 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
   const isEmployee = profile?.role === 'employee';
   const myBranch = profile?.branch_id ?? null;
   const [qty, setQty] = useState(left);
-  const [kind, setKind] = useState<'showroom' | 'client' | null>(null);
+  const [kind, setKind] = useState<'showroom' | 'client' | 'gallery' | null>(null);
+  const [galleryId, setGalleryId] = useState<string>('');
   const [branches, setBranches] = useState<Branch[]>(cachedBranches);
   useEffect(() => {
     fetchBranches()
@@ -392,11 +401,14 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
   }, [orders, q]);
 
   const name = item.name.split('\n')[0];
-  const ready = kind === 'showroom' ? !!branchId : kind === 'client' ? !!order && !!pick : false;
+  const ready =
+    kind === 'showroom' ? !!branchId : kind === 'gallery' ? !!galleryId : kind === 'client' ? !!order && !!pick : false;
   const target =
     kind === 'showroom'
       ? t('{0} showroom', [t(branches.find((b) => b.id === branchId)?.name ?? '')])
-      : order
+      : kind === 'gallery'
+        ? t(galleryName(galleryId))
+        : order
         ? `${order.order_no ?? ''} · ${order.client_name}`
         : '';
 
@@ -408,7 +420,7 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
         itemId: item.id,
         qty,
         kind: kind!,
-        branchId: kind === 'showroom' ? branchId : null,
+        branchId: kind === 'showroom' ? branchId : kind === 'gallery' ? galleryId : null,
         orderId: kind === 'client' ? order!.id : null,
         orderItemId: kind === 'client' && pick !== 'add' ? pick : null,
         add: kind === 'client' && pick === 'add',
@@ -452,11 +464,26 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
                 <Text style={[st.kindTxt, kind === 'client' && { color: C.white }]}>{t('A client order')}</Text>
               </Pressable>
             </View>
+            {!isEmployee ? (
+              <View style={{ flexDirection: 'row', marginTop: 10 }}>
+                <Pressable style={[st.kind, st.kindWide, kind === 'gallery' && st.kindOn]} onPress={() => setKind('gallery')}>
+                  <Text style={st.kindIcon}>🖼️</Text>
+                  <Text style={[st.kindTxt, kind === 'gallery' && { color: C.white }]}>{t('Another gallery')}</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             {kind === 'showroom' ? (
               <View style={{ marginTop: 14 }}>
                 <Text style={st.smallLabel}>{t('Which showroom?')}</Text>
                 <Chips value={branchId} onChange={setBranchId} options={showrooms.map((b) => ({ value: b.id, label: t(b.name) }))} />
+              </View>
+            ) : null}
+
+            {kind === 'gallery' ? (
+              <View style={{ marginTop: 14 }}>
+                <Text style={st.smallLabel}>{t('Which gallery?')}</Text>
+                <Chips value={galleryId} onChange={setGalleryId} options={GALLERIES.map((g) => ({ value: g.id, label: t(g.name) }))} />
               </View>
             ) : null}
 
@@ -727,6 +754,7 @@ const st = StyleSheet.create({
   stepNum: { fontSize: 26, fontWeight: '900', color: C.ink, minWidth: 40, textAlign: 'center' },
   kind: { flex: 1, borderWidth: 1.5, borderColor: C.line, borderRadius: 16, paddingVertical: 14, alignItems: 'center', gap: 4 },
   kindOn: { backgroundColor: C.wine, borderColor: C.wine },
+  kindWide: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
   kindIcon: { fontSize: 26 },
   kindTxt: { fontSize: 15, fontWeight: '800', color: C.ink },
   orderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: C.line, borderRadius: 14, padding: 12 },

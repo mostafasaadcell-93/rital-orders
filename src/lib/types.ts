@@ -239,8 +239,9 @@ export type StockArrivalItem = {
 export type StockMove = {
   id: number;
   qty: number;
-  kind: 'showroom' | 'client';
-  to_branch: string;
+  kind: 'showroom' | 'client' | 'gallery';
+  to_branch: string | null;
+  to_place?: string | null; // 🖼️ gallery key when kind = 'gallery' (0032)
   to_order: string | null;
   order_no: string | null;
   client_name: string | null;

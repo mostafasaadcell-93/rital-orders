@@ -870,4 +870,10 @@ export const AR: Record<string, string> = {
   "🔎 Search: client, order number, product...": "🔎 ابحث: زبون، رقم طلب، منتج...",
   "🧾 My orders": "🧾 طلباتي",
   "🧾 Order history": "🧾 سجل الطلبات",
+  "Another gallery": "جاليري آخر",
+  "Which gallery?": "أي جاليري؟",
+  "Gallery Taha Kassem": "جاليري طه قاسم",
+  "Gallery Asia": "جاليري آسيا",
+  "🖼️ {0} → {1}": "🖼️ {0} ← {1}",
+  "Choose which gallery.": "اختر أي جاليري.",
 };
