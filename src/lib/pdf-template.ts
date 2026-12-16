@@ -57,8 +57,8 @@ export const THEMES: Record<string, Theme> = {
               --body: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; --display: var(--body); }
       .top { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid var(--accent); padding-bottom:12px; }
       .logo svg { width:120px; height:40px; display:block; }
-      .brand { font-weight:800; letter-spacing:.14em; color:var(--accent); font-size:17px; margin-top:6px; }
-      .tag { color:#7B7777; font-size:10.5px; margin-top:2px; }
+      .brand { font-weight:800; letter-spacing:.14em; color:var(--accent); font-size:19.5px; margin-top:6px; }
+      .tag { color:#7B7777; font-size:12px; margin-top:2px; }
       .doc h1 { text-transform:uppercase; letter-spacing:.08em; }`,
   },
 
@@ -83,22 +83,22 @@ export const THEMES: Record<string, Theme> = {
               --display: "Cormorant Garamond", Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif; }
       .band { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(100deg,#D9C2A4 0%,#E6D3B9 45%,#EADBC5 100%); border-radius:10px; padding:10px 22px 10px 10px; }
       .mr { height:128px; border-radius:6px; display:block; }
-      .band .doc .kicker { font-family:var(--body); text-transform:uppercase; letter-spacing:.28em; font-size:9.5px; color:var(--muted); }
-      .band .doc h1 { font-family:var(--display); font-weight:600; font-size:34px; letter-spacing:.04em; color:var(--ink); margin:2px 0 0; }
-      .band .doc .no { color:var(--accent); font-family:var(--display); font-size:19px; font-weight:700; letter-spacing:.06em; }
+      .band .doc .kicker { font-family:var(--body); text-transform:uppercase; letter-spacing:.28em; font-size:11px; color:var(--muted); }
+      .band .doc h1 { font-family:var(--display); font-weight:600; font-size:39px; letter-spacing:.04em; color:var(--ink); margin:2px 0 0; }
+      .band .doc .no { color:var(--accent); font-family:var(--display); font-size:22px; font-weight:700; letter-spacing:.06em; }
       .orn { display:flex; align-items:center; gap:10px; margin:12px 60px 2px; color:var(--gold); }
-      .orn span { flex:1; height:1px; background:var(--gold); } .orn i { font-style:normal; font-size:10px; }
+      .orn span { flex:1; height:1px; background:var(--gold); } .orn i { font-style:normal; font-size:11.5px; }
       .box { background:var(--soft); border-left:2px solid var(--gold); border-radius:0 6px 6px 0; }
       .box h3, .notes h3 { font-family:var(--body); letter-spacing:.24em; color:var(--gold); }
-      .box b { font-family:var(--display); font-size:15px; }
+      .box b { font-family:var(--display); font-size:17px; }
       table.items th { border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); letter-spacing:.2em; font-weight:600; }
-      table.items td b { font-family:var(--display); font-size:14.5px; }
+      table.items td b { font-family:var(--display); font-size:16.5px; }
       .pics img { border-radius:3px; border:1px solid var(--line); }
       .k { color:var(--gold); }
-      table.tot tr.big td { font-family:var(--display); font-size:17px; border-top:1px solid var(--gold); }
-      table.tot tr.due td { font-family:var(--display); font-size:15px; letter-spacing:.02em; }
+      table.tot tr.big td { font-family:var(--display); font-size:19.5px; border-top:1px solid var(--gold); }
+      table.tot tr.due td { font-family:var(--display); font-size:17px; letter-spacing:.02em; }
       .sign div { border-top-color:var(--gold); }
-      .foot { color:var(--muted); letter-spacing:.14em; text-transform:uppercase; font-size:8.5px; border-top-color:var(--gold); }`,
+      .foot { color:var(--muted); letter-spacing:.14em; text-transform:uppercase; font-size:10px; border-top-color:var(--gold); }`,
   },
 
   // ---------------- Zaatar Beirut: Gallery Zaatar ----------------
@@ -122,8 +122,8 @@ export const THEMES: Record<string, Theme> = {
       .top { display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line); }
       .zl svg { width:205px; height:auto; display:block; }
       .doc { background:var(--accent); color:#fff; padding:10px 16px 11px; border-radius:2px; min-width:150px; }
-      .doc h1 { color:#fff; font-size:24px; letter-spacing:.18em; }
-      .doc .no { color:#fff; font-size:16px; }
+      .doc h1 { color:#fff; font-size:27.5px; letter-spacing:.18em; }
+      .doc .no { color:#fff; font-size:18.5px; }
       .doc .meta { color:#FBE4E5; }
       .box { border-radius:0; border-top:3px solid var(--accent); }
       table.items th:first-child { border-left:4px solid var(--accent); }
@@ -188,17 +188,17 @@ export function orderSheetHtml(
            padding: 7mm 7mm 6mm; display: flex; flex-direction: column; }
   .sheet-bottom { margin-top: auto; }
   * { box-sizing: border-box; }
-  body { font-family: var(--body); color: var(--ink); font-size: 11.5px; margin: 0; }
+  body { font-family: var(--body); color: var(--ink); font-size: 13px; margin: 0; }
   .doc { text-align: right; }
-  .doc h1 { margin: 0; font-family: var(--display); font-size: 22px; color: var(--ink); }
-  .doc .no { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+  .doc h1 { margin: 0; font-family: var(--display); font-size: 25.5px; color: var(--ink); }
+  .doc .no { font-size: 17px; font-weight: 700; color: var(--accent); margin-top: 4px; }
   .doc .meta { color: var(--muted); margin-top: 4px; line-height: 1.5; }
   .boxes { display: flex; gap: 12px; margin: 14px 0; }
   .box { flex: 1; background: var(--soft); border-radius: 8px; padding: 10px 12px; }
-  .box h3, .notes h3 { margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
+  .box h3, .notes h3 { margin: 0 0 6px; font-size: 11.5px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
   .box div { line-height: 1.55; }
   table.items { width: 100%; border-collapse: collapse; border: 1px solid var(--line); }
-  table.items th { background: var(--th-bg); color: var(--th-fg); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
+  table.items th { background: var(--th-bg); color: var(--th-fg); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
   table.items tr { page-break-inside: avoid; }
   td.n { width: 22px; color: var(--muted); }
@@ -218,12 +218,12 @@ export function orderSheetHtml(
   .notes { flex: 1; color: var(--muted); line-height: 1.55; }
   table.tot { width: 250px; border-collapse: collapse; }
   table.tot td { padding: 4px 10px; } table.tot td:last-child { text-align: right; font-weight: 600; }
-  table.tot tr.big td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 14px; font-weight: 800; }
-  table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 13px; padding: 7px 10px; }
-  .due-date { margin-top: 7px; padding: 5px 9px; border-radius: 6px; background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 12.5px; display: inline-block; }
+  table.tot tr.big td { border-top: 2px solid var(--ink); padding-top: 7px; font-size: 16px; font-weight: 800; }
+  table.tot tr.due td { background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 15px; padding: 7px 10px; }
+  .due-date { margin-top: 7px; padding: 5px 9px; border-radius: 6px; background: var(--due-bg); color: var(--due-fg); font-weight: 800; font-size: 14.5px; display: inline-block; }
   .sign { display: flex; gap: 40px; margin-top: 34px; page-break-inside: avoid; }
-  .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 5px; color: var(--muted); font-size: 10.5px; }
-  .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .sign div { flex: 1; border-top: 1px solid var(--ink); padding-top: 5px; color: var(--muted); font-size: 12px; }
+  .foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 11.5px; border-top: 1px solid var(--line); padding-top: 8px; }
   ${theme.css}
 </style></head><body><div class="sheet">
   ${theme.head({
