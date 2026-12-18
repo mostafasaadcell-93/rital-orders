@@ -3,9 +3,13 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { t } from './i18n';
 
-export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+// Public values (safe in the app). Fallbacks so a phone update (eas update) never ships without them.
+export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://syobaadjnsuqpydrjudr.supabase.co';
 // Accept either name: the new "publishable" key or the legacy "anon" key both work here.
-const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+const SUPABASE_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+  'sb_publishable_ED_5fR-WeokTWnX7mq54yQ_Yw3XHVLW';
 export const isConfigured = !!SUPABASE_URL && !!SUPABASE_KEY;
 
 export const supabase = createClient(SUPABASE_URL || 'https://not-configured.supabase.co', SUPABASE_KEY || 'missing', {

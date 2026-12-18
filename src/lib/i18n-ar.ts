@@ -876,4 +876,6 @@ export const AR: Record<string, string> = {
   "Gallery Asia": "جاليري آسيا",
   "🖼️ {0} → {1}": "🖼️ {0} ← {1}",
   "Choose which gallery.": "اختر أي جاليري.",
+  "Restarting...": "إعادة التشغيل...",
+  "✨ New version ready · Tap to restart": "✨ نسخة جديدة جاهزة · اضغط لإعادة التشغيل",
 };

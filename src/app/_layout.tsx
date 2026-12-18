@@ -9,6 +9,7 @@ import { outboxJobs, syncOutbox } from '@/lib/outbox';
 import { C } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 import { LangRoot } from '@/components/Lang';
+import { UpdateBanner } from '@/components/UpdateBanner';
 import { ownerLike } from '@/lib/types';
 
 export default function RootLayout() {
@@ -17,6 +18,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <LangRoot>
         <Gate />
+        <UpdateBanner />
       </LangRoot>
     </AuthProvider>
   );
