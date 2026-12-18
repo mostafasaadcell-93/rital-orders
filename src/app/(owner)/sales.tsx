@@ -13,7 +13,9 @@ import { t, tn } from '@/lib/i18n';
 import { norm } from '@/lib/search';
 import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
-import { ownerLike, type Branch, type Profile } from '@/lib/types';
+import { ownerLike, type Branch, type OrderStatus, type Profile } from '@/lib/types';
+
+type SoldFilter = OrderStatus | 'owed';
 
 export default function OrderHistory() {
   const router = useRouter();
@@ -43,15 +45,26 @@ export default function OrderHistory() {
 
   const live = useLive(() => (userId ? fetchSoldOrders(userId) : Promise.resolve([] as SoldOrder[])), [userId], `sold-${userId}`, 'orders');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<SoldFilter>('pending');
   const all = useMemo(() => live.data ?? [], [live.data]);
+  const counts = useMemo(
+    () => ({
+      pending: all.filter((o) => o.status === 'pending').length,
+      in_stock: all.filter((o) => o.status === 'in_stock').length,
+      delivered: all.filter((o) => o.status === 'delivered').length,
+      owed: all.filter((o) => o.balance > 0.001).length,
+    }),
+    [all],
+  );
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean);
-    if (!words.length) return all;
     return all.filter((o) => {
+      if (filter === 'owed' ? !(o.balance > 0.001) : o.status !== filter) return false;
+      if (!words.length) return true;
       const h = norm([o.order_no, o.client_name, o.title].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
     });
-  }, [all, q]);
+  }, [all, q, filter]);
 
   // the numbers: this month / this year / still open / still owed
   const [now] = useState(() => new Date());
@@ -144,6 +157,20 @@ export default function OrderHistory() {
                 autoCorrect={false}
               />
             ) : null}
+            {userId ? (
+              <View style={{ marginTop: 10 }}>
+                <Chips<SoldFilter>
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { value: 'pending', label: t('Pending {0}', [counts.pending]) },
+                    { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
+                    { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },
+                    { value: 'owed', label: t('💰 Owed {0}', [counts.owed]) },
+                  ]}
+                />
+              </View>
+            ) : null}
             {live.error && !live.data ? <Banner tone="warn" text={friendlyError(live.error)} /> : null}
             {userId && !live.data && !live.error ? <Loading /> : null}
           </View>
@@ -180,7 +207,7 @@ export default function OrderHistory() {
           </Card>
         )}
         ListEmptyComponent={
-          live.data ? <Empty title={q ? t('Nothing found') : t('No orders yet')} text={q ? undefined : t('Every order this person creates shows here, delivered ones too.')} /> : undefined
+          live.data ? <Empty title={q || all.length ? t('Nothing found') : t('No orders yet')} text={q || all.length ? undefined : t('Every order this person creates shows here, delivered ones too.')} /> : undefined
         }
       />
     </>
