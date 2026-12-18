@@ -22,7 +22,12 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.DUMP"
+      ]
     },
     "web": {
       "output": "single",
@@ -46,7 +51,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Furniture Orders uses your photos to attach furniture pictures to client orders.",
-          "cameraPermission": "Furniture Orders uses the camera to photograph furniture for client orders."
+          "cameraPermission": "Furniture Orders uses the camera to photograph furniture for client orders.",
+          "microphonePermission": false
         }
       ],
       "expo-sqlite",
