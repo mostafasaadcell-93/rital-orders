@@ -18,6 +18,7 @@ const BASE: Record<string, { icon: string; label: string }> = {
   delivery_undone: { icon: '↩️', label: 'Delivery undone' },
   driver_set: { icon: '🚚', label: 'Driver: {0}' },
   driver_removed: { icon: '🚚', label: 'Driver removed: {0}' },
+  restored: { icon: '♻️', label: 'Restored from deleted orders' },
 };
 
 export function eventText(e: Pick<OrderEvent, 'kind' | 'item' | 'note'>) {

@@ -240,7 +240,7 @@ export default function OwnerOrder() {
             style={{ marginTop: 14 }}
             busy={busy === 'delete'}
             onPress={async () => {
-              if (await confirm(t('Delete this order?'), t('The order, its photos and its history are removed for everyone. This cannot be undone.'), t('Delete'), true))
+              if (await confirm(t('Delete this order?'), t('It disappears for everyone and goes to 🗑️ Deleted orders, where you can restore it with everything (products, payments, photos, history).'), t('Delete'), true))
                 run('delete', async () => {
                   await deleteOrder(order);
                   router.back();

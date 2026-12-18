@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { AccessRequests } from '@/components/EditAccess';
 import { BranchTag } from '@/components/order-bits';
 import { Banner, Card, Chips, Empty, Loading } from '@/components/ui';
@@ -64,7 +64,6 @@ export default function Activity() {
         ListHeaderComponent={
           <View style={{ marginBottom: 14 }}>
             <AccessRequests showOrder />
-            <AccessRequests showOrder />
           {chips}
           </View>
         }
@@ -98,6 +97,12 @@ export default function Activity() {
         <View style={{ marginBottom: 14 }}>
           {live.error && !live.data ? <Banner tone="warn" text={t('No internet. Pull down to try again.')} /> : null}
           <AccessRequests showOrder />
+          {isOwner ? (
+            <Pressable onPress={() => router.push('/deleted')} style={st.trashLink} accessibilityRole="button">
+              <Text style={st.trashTxt}>{t('🗑️ Deleted orders')}</Text>
+              <Text style={st.trashArrow}>›</Text>
+            </Pressable>
+          ) : null}
           {chips}
         </View>
       }
@@ -139,4 +144,7 @@ const st = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   time: { fontSize: 12, color: C.muted },
   report: { fontSize: 16, color: C.ink, lineHeight: 23, marginTop: 6 },
+  trashLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.stone, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 12, minHeight: 44 },
+  trashTxt: { fontWeight: '700', color: C.ink, fontSize: 15 },
+  trashArrow: { fontSize: 22, color: C.muted, fontWeight: '700' },
 });

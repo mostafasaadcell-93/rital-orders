@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { productsTotal } from './format';
-import { BUCKET, PhotoMissing, uploadLocalPhoto } from './photos';
+import { PhotoMissing, uploadLocalPhoto } from './photos';
 import { supabase } from './supabase';
 import type { ActivityItem, Branch, Driver, Factory, FactorySend, Order, OrderEvent, OrderPayment, OrderPrivate, OrderStatus, Profile, StaffReport, AccessRequest, EditState, StockArrival, ArrivalDraftItem, AvailableItem, SendTarget } from './types';
 import { t } from './i18n';
@@ -369,11 +369,45 @@ export async function ownerRelease(id: string) {
   const { error } = await supabase.from('orders').update({ taken_by: null, taken_at: null }).eq('id', id);
   if (error) throw error;
 }
+// 🗑️ The database keeps a full copy (0033) and the photos stay, so the order can be restored.
 export async function deleteOrder(order: Order) {
-  const paths = (order.items ?? []).flatMap((i) => i.photos);
   const { error } = await supabase.from('orders').delete().eq('id', order.id);
   if (error) throw error;
-  if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+}
+
+export type DeletedOrder = {
+  id: number;
+  order_id: string;
+  order_no: string | null;
+  branch_id: string | null;
+  client_name: string | null;
+  deleted_at: string;
+  deleted_by: string | null;
+  who?: string | null;
+  title?: string | null;
+  items?: number;
+};
+export async function fetchDeletedOrders(): Promise<DeletedOrder[]> {
+  const { data, error } = await supabase
+    .from('deleted_orders')
+    .select('id, order_id, order_no, branch_id, client_name, deleted_at, deleted_by, title:data->order->>title, items:data->items')
+    .is('restored_at', null)
+    .order('deleted_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as (DeletedOrder & { items: unknown[] | null })[];
+  const ids = [...new Set(rows.map((r) => r.deleted_by).filter(Boolean))] as string[];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const { data: ps } = await supabase.from('profiles').select('id, full_name').in('id', ids);
+    for (const p of ps ?? []) names.set(p.id as string, p.full_name as string);
+  }
+  return rows.map((r) => ({ ...r, items: Array.isArray(r.items) ? r.items.length : 0, who: r.deleted_by ? names.get(r.deleted_by) ?? null : null }));
+}
+export async function restoreDeletedOrder(id: number): Promise<string> {
+  const { data, error } = await supabase.rpc('restore_deleted_order', { p_id: id });
+  if (error) throw error;
+  return data as string;
 }
 
 // ---------- workers (owner) ----------
