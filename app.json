@@ -55,6 +55,12 @@
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
+    },
+    "owner": "mostafa-saad93",
+    "extra": {
+      "eas": {
+        "projectId": "f12d768b-4ac0-45c7-abe4-255a3e8e2c66"
+      }
     }
   }
 }
