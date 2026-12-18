@@ -149,7 +149,7 @@ function webBar(appUrl: string, fileName: string, inlineLib: string | null) {
         image: { type: 'jpeg', quality: 0.92 },
         html2canvas: { scale: scale, useCORS: true, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
-        pagebreak: { mode: ['css'], avoid: ['.keep', 'tr'] }
+        pagebreak: { mode: ['css'], avoid: ['.keep', '.prow', 'tr:not(.irow)'] }
       }).from(el).outputPdf('blob');
     }).then(function (blob) {
       document.documentElement.classList.remove('pdfgen');

@@ -93,7 +93,7 @@ export const THEMES: Record<string, Theme> = {
       .box b { font-family:var(--display); font-size:17px; }
       table.items th { border-top:1px solid var(--gold); border-bottom:1px solid var(--gold); letter-spacing:.2em; font-weight:600; }
       table.items td b { font-family:var(--display); font-size:16.5px; }
-      .pics img { border-radius:3px; border:1px solid var(--line); }
+      .prow img { border-radius:3px; border:1px solid var(--line); }
       .k { color:var(--gold); }
       table.tot tr.big td { font-family:var(--display); font-size:19.5px; border-top:1px solid var(--gold); }
       table.tot tr.due td { font-family:var(--display); font-size:17px; letter-spacing:.02em; }
@@ -127,7 +127,7 @@ export const THEMES: Record<string, Theme> = {
       .doc .meta { color:#FBE4E5; }
       .box { border-radius:0; border-top:3px solid var(--accent); }
       table.items th:first-child { border-left:4px solid var(--accent); }
-      .pics img { border-radius:0; }
+      .prow img { border-radius:0; }
       table.tot tr.big td { border-top-color:var(--accent); }`,
   },
 };
@@ -163,11 +163,18 @@ export function orderSheetHtml(
       ]
         .filter(Boolean)
         .join('');
-      return `<tr>
+      // photos go in rows: a row never splits, but the rows can flow onto the next page
+      // (before, the whole product jumped to page 2 and left page 1 nearly empty)
+      const per = pics.length >= 3 ? 3 : 2;
+      const picRows: string[] = [];
+      for (let k = 0; k < pics.length; k += per) {
+        picRows.push(`<div class="prow p${per}">${pics.slice(k, k + per).map((src) => `<img src="${src}">`).join('')}</div>`);
+      }
+      return `<tr class="irow">
         <td class="n">${i + 1}</td>
         <td class="it"><div class="keep"><b>${escLines(it.name)}</b>${details ? `<div class="det">${details}</div>` : ''}${
-          pics.length ? `<div class="pics">${pics.map((src) => `<img src="${src}">`).join('')}</div>` : ''
-        }</div></td>
+          picRows.length ? picRows[0] : ''
+        }</div>${picRows.slice(1).join('')}</td>
         <td class="c">${it.qty}</td>
       </tr>`;
     })
@@ -200,11 +207,13 @@ export function orderSheetHtml(
   table.items { width: 100%; border-collapse: collapse; border: 1px solid var(--line); }
   table.items th { background: var(--th-bg); color: var(--th-fg); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; padding: 7px 6px; text-align: left; }
   table.items td { border-bottom: 1px solid var(--line); padding: 8px 6px; vertical-align: top; }
-  table.items tr { page-break-inside: avoid; }
+  table.items tr { page-break-inside: auto; break-inside: auto; }
   td.n { width: 22px; color: var(--muted); }
   /* 2 photos per row, sized from the column (not fixed pixels) so they never stack, whatever the paper or phone */
-  .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 250px)); gap: 8px; margin-top: 8px; break-inside: avoid; page-break-inside: avoid; }
-  .pics img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px;
+  .prow { display: grid; gap: 8px; margin-top: 8px; break-inside: avoid; page-break-inside: avoid; }
+  .prow.p2 { grid-template-columns: repeat(2, minmax(0, 250px)); }
+  .prow.p3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .prow img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px;
               background: var(--soft); display: block; break-inside: avoid; }
   .keep { break-inside: avoid; page-break-inside: avoid; display: block; }
   td.it { width: 100%; }
