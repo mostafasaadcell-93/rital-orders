@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Rital Orders",
-    "slug": "rital-orders",
+    "name": "Furniture Orders",
+    "slug": "furniture-orders",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ritalorders",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.ritalfurniture.orders",
+      "bundleIdentifier": "com.mostafasaad.furnitureorders",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.ritalfurniture.orders",
+      "package": "com.mostafasaad.furnitureorders",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -26,8 +26,8 @@
     },
     "web": {
       "output": "single",
-      "name": "Rital Orders",
-      "shortName": "Rital Orders",
+      "name": "Furniture Orders",
+      "shortName": "Furniture Orders",
       "themeColor": "#FFFFFF",
       "backgroundColor": "#FFFFFF",
       "favicon": "./assets/images/favicon.png"
@@ -45,8 +45,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Rital Orders uses your photos to attach furniture pictures to client orders.",
-          "cameraPermission": "Rital Orders uses the camera to photograph furniture for client orders."
+          "photosPermission": "Furniture Orders uses your photos to attach furniture pictures to client orders.",
+          "cameraPermission": "Furniture Orders uses the camera to photograph furniture for client orders."
         }
       ],
       "expo-sqlite",

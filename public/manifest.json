@@ -1,6 +1,6 @@
 {
-  "name": "Rital Orders",
-  "short_name": "Rital Orders",
+  "name": "Furniture Orders",
+  "short_name": "Furniture Orders",
   "description": "Orders, stock status and payments for Rital Aramoun, Rital Damour and Gallery Zaatar",
   "start_url": "/",
   "scope": "/",
