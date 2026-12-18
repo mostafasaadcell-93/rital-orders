@@ -1,0 +1,56 @@
+# 📲 Every push to main sends the new app code to the Android phones (EAS Update), like Vercel does for the web.
+# Needs one GitHub secret: EXPO_TOKEN (expo.dev → Account settings → Access tokens).
+# Skipped when only the database / docs change, or when the commit message has [no-update]
+# (use that for changes that need a full Play Store build: new native library, permissions, icon, app version).
+name: Phone update
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'supabase/**'
+      - 'public/**'
+      - '**/*.md'
+      - '.github/**'
+  workflow_dispatch:
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: ${{ !contains(github.event.head_commit.message, '[no-update]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the Expo token is set
+        run: |
+          if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+            echo "::error::Add the EXPO_TOKEN secret in GitHub: Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Publish the update
+        env:
+          CI: '1'
+        run: |
+          MSG="$(git log -1 --pretty=%s | cut -c1-120)"
+          eas update --channel production --environment production --platform android --message "$MSG" --non-interactive
