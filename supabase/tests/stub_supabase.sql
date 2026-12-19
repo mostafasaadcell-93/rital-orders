@@ -18,3 +18,14 @@ create publication supabase_realtime;
 grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on sequences to anon, authenticated;
+
+-- pg_net + vault stand-ins (0034 push notifications): calls are recorded instead of sent
+create schema if not exists net;
+create table net._calls (id bigserial primary key, url text, body jsonb, headers jsonb, at timestamptz default now());
+create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+  headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint
+language sql as $$ insert into net._calls (url, body, headers) values (url, body, headers) returning id $$;
+create schema if not exists vault;
+create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+insert into vault.decrypted_secrets values ('push_secret', 'test-secret');
+insert into vault.decrypted_secrets values ('vapid_public_key', 'pub'), ('vapid_private_key', 'priv');

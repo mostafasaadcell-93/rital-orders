@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { forgetPush } from './push';
 import { supabase } from './supabase';
 import type { Profile, Role } from './types';
 import { t } from './i18n';
@@ -114,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await forgetPush(); // this phone stops getting this person's notifications
     localStorage.removeItem(PROFILE_KEY);
     setBranch(null);
     await supabase.auth.signOut();
