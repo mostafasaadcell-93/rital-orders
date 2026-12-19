@@ -10,6 +10,7 @@ import { C } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 import { LangRoot } from '@/components/Lang';
 import { UpdateBanner } from '@/components/UpdateBanner';
+import { PushPrompt } from '@/components/PushPrompt';
 import { ownerLike } from '@/lib/types';
 
 export default function RootLayout() {
@@ -47,6 +48,7 @@ function Gate() {
   return (
     <LiveEventsProvider>
       {isManager ? <OwnerSync /> : null}
+      <PushPrompt signedIn={isManager || isWorker || isAccountant || isDelivery} />
       <Stack
         screenOptions={{
           headerTransparent: false,

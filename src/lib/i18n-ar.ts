@@ -891,4 +891,10 @@ export const AR: Record<string, string> = {
   "🗑️ Deleted {0}": "🗑️ حُذفت {0}",
   "This order was already restored.": "هذه الطلبية استُرجعت من قبل.",
   "Another order already uses this number.": "طلبية أخرى تستعمل هذا الرقم.",
+  "🔔 Get notifications on this phone": "🔔 فعّل الإشعارات على هذا الهاتف",
+  "On iPhone: tap the Share button ⬆️ in Safari, then \"Add to Home Screen\". Open the app from the Home Screen and turn notifications on there.": "على الآيفون: اضغط زر المشاركة ⬆️ في سفاري، ثم \"إضافة إلى الشاشة الرئيسية\". افتح التطبيق من الشاشة الرئيسية وفعّل الإشعارات من هناك.",
+  "New orders, permission requests and answers, warehouse and delivery news, even when the app is closed.": "الطلبيات الجديدة، طلبات الإذن والردود عليها، أخبار المخزن والتسليم، حتى والتطبيق مسكّر.",
+  "Later": "لاحقاً",
+  "Turn on": "تفعيل",
+  "Turning on...": "جاري التفعيل...",
 };
