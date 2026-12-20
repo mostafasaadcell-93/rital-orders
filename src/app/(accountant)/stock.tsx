@@ -2,6 +2,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
 import { AccountantTabs } from '@/components/AccountantTabs';
 import { LangToggle } from '@/components/Lang';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
@@ -34,17 +35,21 @@ export default function StockWatch() {
   // always one branch (no "All")
   const branch = branches.some(([id]) => id === branchPick) ? branchPick : (branches[0]?.[0] ?? '');
 
+  // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
+  const dayF = useDayFilter();
+  const { day } = dayF;
+  const marked = useMemo(() => new Set(orders.filter((o) => o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
   const lists = useMemo(() => {
     const s = q.trim().toLowerCase();
     const ok = (o: Order) =>
       (!branch || o.branch_id === branch) &&
-      (!s || orderMatches(o, s));
+      (s ? orderMatches(o, s) : !day || dayOfIso(o.created_at) === day);
     return {
       waiting: orders.filter((o) => o.status === 'pending' && ok(o)),
       stock: orders.filter((o) => o.status === 'in_stock' && ok(o)),
       done: orders.filter((o) => o.status === 'delivered' && ok(o)),
     };
-  }, [orders, branch, q]);
+  }, [orders, branch, q, day]);
   const shown = lists[tab];
   const problems = orders.filter((o) => o.status !== 'delivered' && receivedCount(o).issues > 0).length;
 
@@ -96,6 +101,7 @@ export default function StockWatch() {
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <View style={st.filters}>
               <Chips
+                leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
                 value={tab}
                 onChange={setTab}
                 options={[
@@ -110,7 +116,7 @@ export default function StockWatch() {
             </View>
             {live.error ? <Banner tone="error" text={live.error} /> : null}
             {!live.data && !live.error ? <Loading /> : null}
-            {live.data && !shown.length ? <Empty title={t('Nothing here')} /> : null}
+            {live.data && !shown.length ? <Empty title={t('Nothing here')} text={day && !q.trim() ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : undefined} /> : null}
           </>
         }
         renderItem={({ item: row }) => {

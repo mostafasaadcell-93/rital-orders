@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
 import { Banner, Card, Chips, Empty, Loading, StatusPill } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchSoldOrders, fetchWorkers, useLive, type SoldOrder } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -46,7 +47,12 @@ export default function OrderHistory() {
   const live = useLive(() => (userId ? fetchSoldOrders(userId) : Promise.resolve([] as SoldOrder[])), [userId], `sold-${userId}`, 'orders');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<SoldFilter>('pending');
-  const all = useMemo(() => live.data ?? [], [live.data]);
+  const everything = useMemo(() => live.data ?? [], [live.data]);
+  // 📅 day the order was made: today on open, ✕ = every day (the stats card always counts every day)
+  const dayF = useDayFilter();
+  const { day } = dayF;
+  const marked = useMemo(() => new Set(everything.map((o) => dayOfIso(o.created_at))), [everything]);
+  const all = useMemo(() => (day && !q.trim() ? everything.filter((o) => dayOfIso(o.created_at) === day) : everything), [everything, day, q]);
   const counts = useMemo(
     () => ({
       pending: all.filter((o) => o.status === 'pending').length,
@@ -71,20 +77,20 @@ export default function OrderHistory() {
   const stats = useMemo(() => {
     const y = now.getFullYear();
     const m = now.getMonth();
-    const month = all.filter((o) => {
+    const month = everything.filter((o) => {
       const d = new Date(o.created_at);
       return d.getFullYear() === y && d.getMonth() === m;
     });
-    const year = all.filter((o) => new Date(o.created_at).getFullYear() === y);
+    const year = everything.filter((o) => new Date(o.created_at).getFullYear() === y);
     return {
       monthCount: month.length,
       monthSold: month.reduce((n, o) => n + o.total, 0),
       yearCount: year.length,
       yearSold: year.reduce((n, o) => n + o.total, 0),
-      open: all.filter((o) => o.status !== 'delivered').length,
-      owed: all.reduce((n, o) => n + Math.max(0, o.balance), 0),
+      open: everything.filter((o) => o.status !== 'delivered').length,
+      owed: everything.reduce((n, o) => n + Math.max(0, o.balance), 0),
     };
-  }, [all, now]);
+  }, [everything, now]);
 
   // grouped by month
   const sections = useMemo(() => {
@@ -160,6 +166,7 @@ export default function OrderHistory() {
             {userId ? (
               <View style={{ marginTop: 10 }}>
                 <Chips<SoldFilter>
+                  leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
                   value={filter}
                   onChange={setFilter}
                   options={[
@@ -207,7 +214,7 @@ export default function OrderHistory() {
           </Card>
         )}
         ListEmptyComponent={
-          live.data ? <Empty title={q || all.length ? t('Nothing found') : t('No orders yet')} text={q || all.length ? undefined : t('Every order this person creates shows here, delivered ones too.')} /> : undefined
+          live.data ? <Empty title={q || all.length ? t('Nothing found') : t('No orders yet')} text={q ? undefined : day ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : all.length ? undefined : t('Every order this person creates shows here, delivered ones too.')} /> : undefined
         }
       />
     </>

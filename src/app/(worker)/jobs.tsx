@@ -1,6 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchOrdersByIds, fetchWorkerOrders, searchOrderIds, useLive } from '@/lib/api';
@@ -56,14 +57,18 @@ export default function Jobs() {
   }, [query, orders, server, branch]);
   const searching = !!query;
 
+  // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
+  const dayF = useDayFilter();
+  const { day } = dayF;
+  const marked = useMemo(() => new Set(orders.filter((o) => !branch || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
   const lists = useMemo(() => {
-    const inBranch = (o: Order) => !branch || o.branch_id === branch;
+    const inBranch = (o: Order) => (!branch || o.branch_id === branch) && (!day || dayOfIso(o.created_at) === day);
     return {
       waiting: orders.filter((o) => o.status === 'pending' && inBranch(o)),
       stock: orders.filter((o) => o.status === 'in_stock' && inBranch(o)),
       done: orders.filter((o) => o.status === 'delivered' && inBranch(o)),
     };
-  }, [orders, branch]);
+  }, [orders, branch, day]);
   const shown = searching ? results : lists[tab];
   // History: grouped by delivery day, newest first
   type Row = Order | { header: string; n: number };
@@ -129,6 +134,7 @@ export default function Jobs() {
               <Text style={st.found}>{tn(results.length, '🔎 1 order found (all tabs)', '🔎 {0} orders found (all tabs)')}</Text>
             ) : (
             <Chips<Tab>
+              leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
               value={tab}
               onChange={setTab}
               options={[
@@ -153,7 +159,7 @@ export default function Jobs() {
           ) : live.data ? (
             <Empty
               title={tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
-              text={tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
+              text={day ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
             />
           ) : live.error ? undefined : (
             <Loading />

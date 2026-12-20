@@ -1,6 +1,7 @@
 import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranchMoney, fetchBranchOrders, fetchOrdersByIds, searchOrderIds, useLive, type Money } from '@/lib/api';
 import { orderMatches } from '@/lib/search';
@@ -49,9 +50,14 @@ export default function Orders() {
   useFocusEffect(loadCash);
   const owes = useCallback((o: Order) => (cash[o.id]?.balance ?? 0) > 0.001, [cash]);
 
+  // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
+  const dayF = useDayFilter();
+  const { day } = dayF;
+  const marked = useMemo(() => new Set(orders.map((o) => dayOfIso(o.created_at))), [orders]);
+  const dayOrders = useMemo(() => (day ? orders.filter((o) => dayOfIso(o.created_at) === day) : orders), [orders, day]);
   const counts = useMemo(() => {
-    const c = { all: orders.length, pending: 0, in_stock: 0, delivered: 0, owed: 0, owedSum: 0 };
-    orders.forEach((o) => {
+    const c = { all: dayOrders.length, pending: 0, in_stock: 0, delivered: 0, owed: 0, owedSum: 0 };
+    dayOrders.forEach((o) => {
       c[o.status]++;
       if (owes(o)) {
         c.owed++;
@@ -59,7 +65,7 @@ export default function Orders() {
       }
     });
     return c;
-  }, [orders, owes, cash]);
+  }, [dayOrders, owes, cash]);
 
   // 🔎 search: everything in the order (Arabic ↔ English names too), and the database for the client's
   // phone and old orders that are no longer in the list
@@ -77,13 +83,13 @@ export default function Orders() {
   }, [query, orders, branchId]);
   const shown = useMemo(() => {
     const hits = new Set(server.q === query ? server.ids : []);
-    const pool = query && server.q === query ? [...orders, ...server.extra] : orders;
+    const pool = query && server.q === query ? [...orders, ...server.extra] : query ? orders : dayOrders;
     return pool.filter(
       (o) =>
         (filter === 'owed' ? owes(o) : o.status === filter) &&
         (!query || orderMatches(o, query) || hits.has(o.id)),
     );
-  }, [orders, filter, query, owes, server]);
+  }, [orders, dayOrders, filter, query, owes, server]);
 
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
@@ -181,6 +187,7 @@ export default function Orders() {
             ))}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <Chips<Filter>
+              leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
               value={filter}
               onChange={setFilter}
               options={[
@@ -202,7 +209,7 @@ export default function Orders() {
         }
         ListEmptyComponent={
           live.data ? (
-            <Empty title={orders.length ? t('Nothing matches') : t('No orders yet')} text={orders.length ? undefined : t('Tap "New order" to create the first one.')} />
+            <Empty title={orders.length ? t('Nothing matches') : t('No orders yet')} text={!orders.length ? t('Tap "New order" to create the first one.') : day && !query ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : undefined} />
           ) : (
             <Loading />
           )

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -144,13 +145,16 @@ export function Chips<T extends string>({
   options,
   value,
   onChange,
+  leading,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  leading?: React.ReactNode;
 }) {
   return (
     <View style={s.chips}>
+      {leading}
       {options.map((o) => {
         const on = o.value === value;
         return (

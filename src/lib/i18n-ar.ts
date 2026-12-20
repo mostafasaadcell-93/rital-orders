@@ -892,4 +892,12 @@ export const AR: Record<string, string> = {
   "This order was already restored.": "هذه الطلبية استُرجعت من قبل.",
   "Another order already uses this number.": "طلبية أخرى تستعمل هذا الرقم.",
   "📍 Branch": "📍 الفرع",
+  "📅 Every day": "📅 كل الأيام",
+  "📅 Today": "📅 اليوم",
+  "📅 Yesterday": "📅 أمس",
+  "Choose a day": "اختر يوماً",
+  "Every day": "كل الأيام",
+  "Previous month": "الشهر السابق",
+  "Next month": "الشهر التالي",
+  "No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.": "لا توجد طلبيات في هذا اليوم. اضغط ✕ على 📅 لرؤية كل الأيام، أو اختر يوماً آخر.",
 };

@@ -3,6 +3,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
 import { DriverPicker } from '@/components/DriverPicker';
 import { LangToggle } from '@/components/Lang';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
@@ -49,11 +50,16 @@ export default function Dispatch() {
 
   const [today] = useState(() => localDay(new Date()));
   const [tomorrow] = useState(() => localDay(new Date(Date.now() + 864e5)));
+  // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
+  const dayF = useDayFilter();
+  const { day } = dayF;
+  const marked = useMemo(() => new Set(orders.filter((o) => !branch || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
+  const searching = !!q.trim();
   const lists = useMemo(() => {
-    const mine = orders.filter((o) => !branch || o.branch_id === branch);
+    const mine = orders.filter((o) => (!branch || o.branch_id === branch) && (searching || !day || dayOfIso(o.created_at) === day));
     const open = mine.filter((o) => o.status !== 'delivered');
     return { none: open.filter((o) => !o.driver), set: open.filter((o) => !!o.driver), done: mine.filter((o) => o.status === 'delivered') };
-  }, [orders, branch]);
+  }, [orders, branch, day, searching]);
 
   // grouped by delivery date: late, today, tomorrow, then each day, then "no date"
   const rows = useMemo<Row[]>(() => {
@@ -122,6 +128,7 @@ export default function Dispatch() {
             />
             <View style={st.filters}>
               <Chips<Tab>
+                leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
                 value={tab}
                 onChange={setTab}
                 options={[
@@ -141,7 +148,7 @@ export default function Dispatch() {
           live.data ? (
             <Empty
               title={tab === 'none' ? t('Every order has a driver 👍') : t('Nothing here')}
-              text={tab === 'none' ? t('New orders show up here so you can choose their driver.') : undefined}
+              text={day && !searching ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : tab === 'none' ? t('New orders show up here so you can choose their driver.') : undefined}
             />
           ) : undefined
         }
