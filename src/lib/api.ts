@@ -306,13 +306,44 @@ export async function decideEditAccess(id: number, give: boolean): Promise<strin
 export async function fetchAccessRequests(orderId?: string): Promise<AccessRequest[]> {
   let q = supabase
     .from('edit_access')
-    .select('id, order_id, kind, requested_at, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
+    .select('id, order_id, kind, requested_at, from_branch, to_branch, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
     .eq('status', 'pending')
     .order('requested_at', { ascending: true });
   if (orderId) q = q.eq('order_id', orderId);
-  const { data, error } = await q;
+  const first = await q;
+  let data: unknown = first.data;
+  let error = first.error;
+  if (error && /from_branch|to_branch/.test(error.message)) {
+    // before 0035
+    let q2 = supabase
+      .from('edit_access')
+      .select('id, order_id, kind, requested_at, who:profiles!edit_access_requested_by_fkey(full_name), order:orders(id, order_no, client_name, branch_id)')
+      .eq('status', 'pending')
+      .order('requested_at', { ascending: true });
+    if (orderId) q2 = q2.eq('order_id', orderId);
+    const second = await q2;
+    data = second.data;
+    error = second.error;
+  }
   if (error) return []; // before 0016
   return data as unknown as AccessRequest[];
+}
+
+// 🔀 move an order to another branch (0035): owner / supervisor now, employee asks
+export async function moveOrderBranch(orderId: string, to: string): Promise<string> {
+  const { data, error } = await supabase.rpc('move_order_branch', { p_order: orderId, p_to: to });
+  if (error) throw error;
+  return data as string;
+}
+export async function requestBranchMove(orderId: string, to: string) {
+  const { error } = await supabase.rpc('request_branch_move', { p_order: orderId, p_to: to });
+  if (error) throw error;
+}
+export type MyBranchMove = { id: number; status: 'pending' | 'granted' | 'refused'; to_branch: string; requested_at: string; decided_at: string | null } | null;
+export async function fetchMyBranchMove(orderId: string): Promise<MyBranchMove> {
+  const { data, error } = await supabase.rpc('my_branch_move', { p_order: orderId });
+  if (error) return null; // before 0035
+  return (data as MyBranchMove) ?? null;
 }
 
 // ---------- the accountant's reports to the owner (0015) ----------

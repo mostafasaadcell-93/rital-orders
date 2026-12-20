@@ -21,6 +21,7 @@ import { t, tn } from '@/lib/i18n';
 import { DriverLine } from '@/components/DriverPicker';
 import { DriverReports } from '@/components/DriverReport';
 import { AccessRequests, EditAccessCard, useEditState } from '@/components/EditAccess';
+import { BranchMove } from '@/components/BranchMove';
 import { waNumber } from '@/lib/phone';
 import { ownerLike } from '@/lib/types';
 
@@ -29,7 +30,8 @@ const confirm = ask;
 export default function OwnerOrder() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const isOwner = ownerLike(useAuth().profile?.role); // employees can't delete
+  const { profile: me } = useAuth();
+  const isOwner = ownerLike(me?.role); // employees can't delete
   const waitingJob = useOutbox().find((j) => j.draft.id === id);
 
   const load = useCallback(async () => {
@@ -132,6 +134,14 @@ export default function OwnerOrder() {
           <Btn title={t('✏️ Edit order')} kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/order/edit/${order.id}`)} />
         </View>
       ) : null}
+      <View style={{ marginBottom: 12 }}>
+        <BranchMove
+          order={order}
+          owner={isOwner}
+          employee={me?.role === 'employee' && me.branch_id === order.branch_id}
+          onMoved={() => void live.reload()}
+        />
+      </View>
       {factoryOpen ? (
         <FactoryPdfModal visible order={order} priv={priv} payments={payments} onClose={() => setFactoryOpen(false)} onSent={() => void live.reload()} />
       ) : null}

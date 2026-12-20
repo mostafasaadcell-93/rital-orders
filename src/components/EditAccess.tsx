@@ -6,6 +6,7 @@
 // The database checks all of this too; these cards just say it in words.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { branchName } from '@/components/BranchMove';
 import { decideEditAccess, fetchAccessRequests, fetchEditState, requestEditAccess, useLive } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { say } from '@/lib/dialog';
@@ -186,15 +187,19 @@ export function AccessRequestRow({ r, onDone, showOrder }: { r: AccessRequest; o
   return (
     <View style={st.req}>
       <Text style={st.reqText}>
-        {r.kind === 'price'
+        {r.kind === 'branch'
+          ? t('🔀 Move order: {0} asks to move {1} from {2} to {3}', [r.who?.full_name ?? '—', r.order?.order_no ?? '', branchName(r.from_branch ?? r.order?.branch_id), branchName(r.to_branch)])
+          : r.kind === 'price'
           ? t('💰 Permission to edit price: {0}', [r.who?.full_name ?? '—'])
           : r.kind === 'order'
             ? t('✏️ Permission to edit order: {0}', [r.who?.full_name ?? '—'])
             : t('🔑 {0} asks to edit', [r.who?.full_name ?? '—'])}
-        {showOrder && r.order ? <Text style={{ color: C.wine }}>{` ${r.order.order_no ?? ''} · ${r.order.client_name}`}</Text> : null}
+        {showOrder && r.order && r.kind !== 'branch' ? <Text style={{ color: C.wine }}>{` ${r.order.order_no ?? ''} · ${r.order.client_name}`}</Text> : null}
       </Text>
       <Text style={st.reqMeta}>
-        {r.kind === 'price'
+        {r.kind === 'branch'
+          ? t('{0} · client: {1} · giving it moves the order now (same date, new number of {2})', [when(r.requested_at), r.order?.client_name ?? '', branchName(r.to_branch)])
+          : r.kind === 'price'
           ? t('{0} · giving it opens the prices and payments for 30 minutes (not the order details)', [when(r.requested_at)])
           : r.kind === 'order'
             ? t('{0} · giving it opens the order details for 30 minutes (not the prices)', [when(r.requested_at)])
@@ -202,7 +207,7 @@ export function AccessRequestRow({ r, onDone, showOrder }: { r: AccessRequest; o
       </Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
         <Btn title={t('✕ Refuse')} kind="ghost" style={{ flex: 1 }} busy={busy === 'refuse'} onPress={() => decide(false)} />
-        <Btn title={t('✓ Give access')} style={{ flex: 1.4 }} busy={busy === 'give'} onPress={() => decide(true)} />
+        <Btn title={r.kind === 'branch' ? t('✓ Move it') : t('✓ Give access')} style={{ flex: 1.4 }} busy={busy === 'give'} onPress={() => decide(true)} />
       </View>
     </View>
   );

@@ -1,3 +1,4 @@
+import { cachedBranches } from './api';
 // In-app notifications (no push, works in Expo Go): listens to every new order event
 // and shows a banner to whoever should know about it.
 //   Owner  -> the worker switched a product ON/OFF, reported a problem, or the order is in stock / delivered
@@ -158,12 +159,20 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
     const ch = supabase
       .channel(`access-${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'edit_access' }, async (payload) => {
-        const r = payload.new as { order_id: string; requested_by: string; status: string; until: string | null; kind?: string };
+        const r = payload.new as { order_id: string; requested_by: string; status: string; until: string | null; kind?: string; from_branch?: string | null; to_branch?: string | null };
+        const bname = (id?: string | null) => t(cachedBranches().find((b) => b.id === id)?.name ?? id ?? '');
         if (!r?.order_id) return;
         setTick((n) => n + 1);
         const { data: o } = await supabase.from('orders').select('order_no, client_name').eq('id', r.order_id).maybeSingle();
         const no = (o?.order_no as string | undefined) ?? '';
-        if (ownerLike(role) && payload.eventType === 'INSERT')
+        if (ownerLike(role) && payload.eventType === 'INSERT' && r.kind === 'branch')
+          push({
+            icon: '🔀',
+            title: t('Move order: {0} · {1}', [await whoName(r.requested_by), no]),
+            body: `${bname(r.from_branch)} → ${bname(r.to_branch)}`,
+            href: `/order/${r.order_id}`,
+          });
+        else if (ownerLike(role) && payload.eventType === 'INSERT')
           push({
             icon: r.kind === 'price' ? '💰' : r.kind === 'order' ? '✏️' : '🔑',
             title:
@@ -175,7 +184,10 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
             body: (o?.client_name as string | undefined) ?? '',
             href: `/order/${r.order_id}`,
           });
-        if (role === 'employee' && payload.eventType === 'UPDATE' && r.requested_by === me) {
+        if (role === 'employee' && payload.eventType === 'UPDATE' && r.requested_by === me && r.kind === 'branch') {
+          if (r.status === 'granted') push({ icon: '🔀', title: t('Order moved: {0}', [no]), body: t('Now in {0}.', [bname(r.to_branch)]), href: '/orders' });
+          if (r.status === 'refused') push({ icon: '✕', title: t('Move refused: {0}', [no]), body: t('It stays in {0}.', [bname(r.from_branch)]), href: `/order/${r.order_id}` });
+        } else if (role === 'employee' && payload.eventType === 'UPDATE' && r.requested_by === me) {
           if (r.status === 'granted')
             push({
               icon: '🔓',

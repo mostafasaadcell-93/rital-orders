@@ -174,7 +174,7 @@ export type EditState = {
   price_refused_at?: string | null;
   now: string; // the server's clock (the phone's clock can be wrong)
 };
-export type AccessKind = 'all' | 'order' | 'price';
+export type AccessKind = 'all' | 'order' | 'price' | 'branch'; // 🔀 branch = move the order (0035)
 export type AccessRequest = {
   id: number;
   kind?: AccessKind; // ✏️ order or 💰 price (0030); 'all' = asked before
@@ -182,6 +182,8 @@ export type AccessRequest = {
   requested_at: string;
   who?: { full_name: string } | null;
   order?: { id: string; order_no: string | null; client_name: string; branch_id: string } | null;
+  from_branch?: string | null; // 🔀 move requests
+  to_branch?: string | null;
 };
 
 // a private report to the owner: the accountant's (general) or the worker's (about a driver)

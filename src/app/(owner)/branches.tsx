@@ -12,7 +12,7 @@ import { LangToggle } from '@/components/Lang';
 
 export default function Branches() {
   const router = useRouter();
-  const { profile, branchId, setBranch } = useAuth();
+  const { profile, branchId, setBranch, signOut } = useAuth();
   const [branches, setBranches] = useState<Branch[]>(cachedBranches);
   const [err, setErr] = useState<string | null>(null);
 
@@ -31,8 +31,11 @@ export default function Branches() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20 }} contentInsetAdjustmentBehavior="automatic">
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 14 }}>
         <LangToggle />
+        <Pressable onPress={signOut} hitSlop={10} accessibilityRole="button">
+          <Text style={st.logout}>{t('Log out')}</Text>
+        </Pressable>
       </View>
       <View style={{ alignItems: 'center', marginVertical: 12 }}>
         <Logo width={110} />
@@ -75,4 +78,5 @@ const st = StyleSheet.create({
   name: { fontSize: 18, fontWeight: '800', color: C.ink },
   brand: { fontSize: 13, color: C.muted, marginTop: 2 },
   arrow: { fontSize: 30, color: C.grey, fontWeight: '300' },
+  logout: { color: C.wine, fontWeight: '700', fontSize: 16 },
 });

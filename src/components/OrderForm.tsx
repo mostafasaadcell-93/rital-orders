@@ -169,6 +169,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
     const unnamed = d.items.findIndex((i) => !i.name.trim());
     if (unnamed >= 0) return fail(t('Item {0} needs a name.', [unnamed + 1]));
     if (!(d.total ?? '').trim() && !moneyLocked) return fail(t('Enter the total price of the order.'));
+    if (!moneyLocked && !(d.payment_method ?? '').trim()) return fail(t('Choose how the client paid: Cash, Whish, OMT, Card or Bank transfer.'));
     if (!dateOk(d.delivery_date)) return fail(t('Client delivery date: type day-month-year, like 15-12-2026.'));
     if (!dateOk(d.factory_date)) return fail(t('Factory delivery date: type day-month-year, like 15-12-2026.'));
     saved.current = true;
@@ -258,7 +259,7 @@ export function OrderForm({ initial, autosaveKey, branchName, onSave, moneyLocke
               <Field label={t('Deposit $')} value={d.deposit} onChangeText={(v) => set('deposit', v)} keyboardType="decimal-pad" placeholder="0" editable={!moneyLocked} style={moneyLocked ? st.locked : undefined} />
             </View>
           </View>
-          <Text style={st.smallLabel}>{t('Payment method')}</Text>
+          <Text style={[st.smallLabel, !moneyLocked && !d.payment_method ? { color: C.wine } : null]}>{t('Payment method *')}</Text>
           <Chips value={d.payment_method} onChange={(v) => !moneyLocked && set('payment_method', v)} options={PAYMENTS.map((p) => ({ value: p, label: t(p) }))} />
           <View style={st.totals}>
             <Line k={t('Total price (all products)')} v={money(tot.subtotal)} />

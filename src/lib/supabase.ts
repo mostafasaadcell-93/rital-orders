@@ -42,6 +42,7 @@ export function friendlyError(e: unknown): string {
   if (msg.includes('EMPTY_MESSAGE')) return t('Write what the problem is.');
   if (/set_item_received|report_item_issue|clear_item_issue/.test(msg) && /function|schema cache/i.test(msg))
     return t('The database needs the latest update (0008). Ask the owner to run it in Supabase.');
+  if (msg.includes('SAME_BRANCH')) return t('The order is already in this branch.');
   if (msg.includes('ALREADY_RESTORED')) return t('This order was already restored.');
   if (msg.includes('ORDER_NO_TAKEN')) return t('Another order already uses this number.');
   if (msg.includes('CHOOSE_GALLERY')) return t('Choose which gallery.');
