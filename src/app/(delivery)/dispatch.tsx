@@ -120,16 +120,20 @@ export default function Dispatch() {
               style={st.search}
               autoCorrect={false}
             />
-            <Chips<Tab>
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'none', label: t('🚚 No driver {0}', [lists.none.length]) },
-                { value: 'set', label: t('✅ Has a driver {0}', [lists.set.length]) },
-                { value: 'done', label: t('📜 Delivered') },
-              ]}
-            />
-            <Chips value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
+            <View style={st.filters}>
+              <Chips<Tab>
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'none', label: t('🚚 No driver {0}', [lists.none.length]) },
+                  { value: 'set', label: t('✅ Has a driver {0}', [lists.set.length]) },
+                  { value: 'done', label: t('📜 Delivered') },
+                ]}
+              />
+              <View style={st.divider} />
+              <Text style={st.filterLabel}>{t('📍 Branch')}</Text>
+              <Chips value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
+            </View>
             {!live.data && !live.error ? <Loading /> : null}
           </View>
         }
@@ -199,4 +203,7 @@ const st = StyleSheet.create({
   driver: { marginTop: 10, paddingVertical: 11, borderRadius: R.md, alignItems: 'center', backgroundColor: '#EEF2F7' },
   driverEmpty: { backgroundColor: C.wine },
   driverTxt: { fontSize: 15, fontWeight: '800', color: '#2C3E57' },
+  filters: { marginBottom: 16 },
+  divider: { height: 1, backgroundColor: C.line, marginVertical: 12 },
+  filterLabel: { fontSize: 13, fontWeight: '700', color: C.muted, marginBottom: 8 },
 });

@@ -891,4 +891,5 @@ export const AR: Record<string, string> = {
   "🗑️ Deleted {0}": "🗑️ حُذفت {0}",
   "This order was already restored.": "هذه الطلبية استُرجعت من قبل.",
   "Another order already uses this number.": "طلبية أخرى تستعمل هذا الرقم.",
+  "📍 Branch": "📍 الفرع",
 };

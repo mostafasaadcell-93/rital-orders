@@ -94,16 +94,20 @@ export default function StockWatch() {
             <Btn title={t('📥 Warehouse arrivals (no client)')} kind="soft" style={{ marginBottom: 10 }} onPress={() => router.push('/wh')} />
             {problems ? <Banner tone="warn" text={tn(problems, '⚠️ 1 open order has a problem reported', '⚠️ {0} open orders have a problem reported')} /> : null}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
-            <Chips
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
-                { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
-                { value: 'done', label: t('📜 History') },
-              ]}
-            />
-            <Chips value={branch} onChange={setBranch} options={branches.map(([id, name]) => ({ value: id, label: t(name) }))} />
+            <View style={st.filters}>
+              <Chips
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
+                  { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
+                  { value: 'done', label: t('📜 History') },
+                ]}
+              />
+              <View style={st.divider} />
+              <Text style={st.filterLabel}>{t('📍 Branch')}</Text>
+              <Chips value={branch} onChange={setBranch} options={branches.map(([id, name]) => ({ value: id, label: t(name) }))} />
+            </View>
             {live.error ? <Banner tone="error" text={live.error} /> : null}
             {!live.data && !live.error ? <Loading /> : null}
             {live.data && !shown.length ? <Empty title={t('Nothing here')} /> : null}
@@ -150,6 +154,9 @@ export default function StockWatch() {
 
 const st = StyleSheet.create({
   sub: { fontSize: 14, color: C.muted, marginBottom: 12, lineHeight: 20 },
+  filters: { marginBottom: 16 },
+  divider: { height: 1, backgroundColor: C.line, marginVertical: 12 },
+  filterLabel: { fontSize: 13, fontWeight: '700', color: C.muted, marginBottom: 8 },
   search: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, marginBottom: 12, color: C.ink },
   day: { fontSize: 15, fontWeight: '800', color: C.ink, marginTop: 6, marginBottom: 8 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
