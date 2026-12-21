@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onLangChange, t } from '@/lib/i18n';
 import { pushState, syncPush, turnOnPush, type PushState } from '@/lib/push';
 import { C } from '@/lib/theme';
+import { NativePush } from './NativePush';
 
 const LATER_KEY = 'ro.push.later';
 const LATER_DAYS = 3;
@@ -23,7 +24,8 @@ function laterActive() {
 }
 
 export function PushPrompt({ signedIn }: { signedIn: boolean }) {
-  if (Platform.OS !== 'web' || !signedIn) return null;
+  if (!signedIn) return null;
+  if (Platform.OS !== 'web') return <NativePush />;
   return <WebPushPrompt />;
 }
 

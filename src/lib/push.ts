@@ -1,6 +1,6 @@
 // 🔔 Lock-screen notifications (0034).
 // Web (iPhone Home Screen app + browsers): Web Push through public/sw.js.
-// Android app: comes with the next Play build (expo-notifications needs native code).
+// Android app: see push.native.ts.
 import { Platform } from 'react-native';
 import { getLang } from './i18n';
 import { supabase } from './supabase';
