@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "885526620938",
+    "project_id": "furniture-orders-98ca5",
+    "storage_bucket": "furniture-orders-98ca5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:885526620938:android:4b3add85939c7a860ca8f3",
+        "android_client_info": {
+          "package_name": "com.mostafasaad.furnitureorders"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcwjwDwgoDiIB4sm8sEUMO0Gg1oJDiU3w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
