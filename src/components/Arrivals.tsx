@@ -19,6 +19,7 @@ import { GALLERIES, galleryName } from '@/lib/galleries';
 import { C, R } from '@/lib/theme';
 import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type PaidBy, type Factory, type SendTarget, type StockArrival, type StockArrivalItem, type StockMove } from '@/lib/types';
 import { FactoryField } from './FactoryPicker';
+import { DayChip, SortChip, dayOfIso, sortByDate, useSortDir } from './DayFilter';
 import { BranchTag } from './order-bits';
 import { Banner, Btn, Card, Chips, Empty, Field, Loading, Photo, usePhotoUrls } from './ui';
 
@@ -64,8 +65,16 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
   const [q, setQ] = useState('');
   const [payer, setPayer] = useState<'all' | PaidBy>('all');
   const words = useMemo(() => norm(q).split(' ').filter(Boolean), [q]);
+  // 📅 day it came to the warehouse (opens on All days: stock waits for weeks) + ⬇️/⬆️ order
+  const [day, setDay] = useState<string | null>(null);
+  const sort = useSortDir();
   const list = useMemo(() => {
-    const all = (live.data ?? []).filter((a) => payer === 'all' || a.paid_by === payer);
+    const onDay = (iso: string) => !day || !!words.length || dayOfIso(iso) === day;
+    const all = sortByDate(
+      (live.data ?? []).filter((a) => (payer === 'all' || a.paid_by === payer) && onDay(a.received_at)),
+      sort.dir,
+      (a) => a.received_at,
+    );
     if (!words.length) return all;
     return all.filter((a) => {
       const h = norm(
@@ -75,16 +84,25 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       );
       return words.every((w) => h.includes(w));
     });
-  }, [live.data, words, payer]);
+  }, [live.data, words, payer, day, sort.dir]);
   const available = useMemo(() => {
-    const all = (avail.data ?? []).filter((i) => payer === 'all' || i.paid_by === payer);
+    const onDay = (iso: string) => !day || !!words.length || dayOfIso(iso) === day;
+    const all = sortByDate(
+      (avail.data ?? []).filter((i) => (payer === 'all' || i.paid_by === payer) && onDay(i.received_at)),
+      sort.dir,
+      (i) => i.received_at,
+    );
     if (!words.length) return all;
     return all.filter((i) => {
       const f = factoryById(i.factory_id);
       const h = norm([i.name, i.color, i.dimensions, i.arrival_no, f?.name, f?.name_ar].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
     });
-  }, [avail.data, words, payer]);
+  }, [avail.data, words, payer, day, sort.dir]);
+  const marked = useMemo(
+    () => new Set([...(live.data ?? []).map((a) => dayOfIso(a.received_at)), ...(avail.data ?? []).map((i) => dayOfIso(i.received_at))]),
+    [live.data, avail.data],
+  );
   const availPieces = (avail.data ?? []).reduce((n, i) => n + i.left_qty, 0);
   const showAvail = view === 'available' && !factoryId;
   const cur = showAvail ? avail : live;
@@ -106,6 +124,12 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       <Chips
         value={payer}
         onChange={setPayer}
+        leading={
+          <>
+            <DayChip day={day} onChange={setDay} marked={marked} />
+            <SortChip dir={sort.dir} onChange={sort.setDir} />
+          </>
+        }
         options={[{ value: 'all' as const, label: t('💳 All') }, ...PAYERS.map((x) => ({ value: x.value, label: `💳 ${x.label()}` }))]}
       />
       <TextInput
