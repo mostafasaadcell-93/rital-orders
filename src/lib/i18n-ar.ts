@@ -934,4 +934,9 @@ export const AR: Record<string, string> = {
   "Later": "لاحقاً",
   "Turn on": "تفعيل",
   "Turning on...": "جاري التفعيل...",
+  "All days": "كل الأيام",
+  "📅 Choose a day": "📅 اختر يوماً",
+  "👥 All employees": "👥 كل الموظفين",
+  "👥 Everyone in {0}": "👥 الجميع في {0}",
+  "👥 Everyone": "👥 الجميع",
 };

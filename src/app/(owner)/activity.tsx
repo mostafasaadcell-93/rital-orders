@@ -13,7 +13,7 @@ import { ownerLike, type ActivityItem, type StaffReport } from '@/lib/types';
 import { eventText } from '@/lib/event-text';
 import { t } from '@/lib/i18n';
 
-type Filter = 'workers' | 'reports';
+type Filter = 'workers' | 'all' | 'reports';
 
 export default function Activity() {
   const router = useRouter();
@@ -39,8 +39,9 @@ export default function Activity() {
 
   const items = useMemo(() => {
     const all = live.data ?? [];
+    if (filter === 'all') return all;
     return all.filter((e) => OWNER_ALERT_KINDS.includes(e.kind) && e.by_user !== profile?.id);
-  }, [live.data, profile?.id]);
+  }, [live.data, filter, profile?.id]);
 
   const chips = (
     <Chips<Filter>
@@ -48,6 +49,7 @@ export default function Activity() {
       onChange={setFilter}
       options={[
         { value: 'workers', label: t('Workers’ updates') },
+        { value: 'all', label: t('Everything') },
         ...(isOwner ? [{ value: 'reports' as Filter, label: unseen ? t('📝 Reports ({0} new)', [unseen]) : t('📝 Reports') }] : []),
       ]}
     />

@@ -1,5 +1,5 @@
 // 📅 Day filter for the order lists: "Today" by default, tap to pick a day on a calendar,
-// ✕ to see every day. Matches the day the order was made (created_at, phone's local time).
+// ✕ or "All days" to see every day. Matches the day the order was made (created_at, phone's local time).
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { localDay } from '@/lib/api';
@@ -18,7 +18,7 @@ export function useDayFilter() {
 }
 
 function label(day: string | null) {
-  if (!day) return t('📅 Every day');
+  if (!day) return t('📅 Choose a day');
   const today = localDay(new Date());
   const yesterday = localDay(new Date(Date.now() - 864e5));
   if (day === today) return t('📅 Today');
@@ -44,6 +44,10 @@ export function DayChip({ day, onChange, marked }: { day: string | null; onChang
           </Pressable>
         ) : null}
       </View>
+      {/* "All days" right next to the day chip */}
+      <Pressable onPress={() => onChange(null)} accessibilityRole="button" style={[s.chip, s.chipMain, !day ? s.chipOn : null]}>
+        <Text style={[s.chipTxt, !day ? { color: C.white } : null]}>{t('All days')}</Text>
+      </Pressable>
       {open ? (
         <DayPicker
           value={day}

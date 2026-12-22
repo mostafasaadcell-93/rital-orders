@@ -16,14 +16,14 @@ import type { Order } from '@/lib/types';
 import { receivedCount } from '@/lib/worker-actions';
 import { orderMatches } from '@/lib/search';
 
-type Tab = 'waiting' | 'stock' | 'done';
+type Tab = 'all' | 'waiting' | 'stock' | 'done';
 
 export default function StockWatch() {
   const router = useRouter();
   const { signOut } = useAuth();
   const live = useLive(fetchWorkerOrders, [], 'accountant-stock');
   const [tab, setTab] = useState<Tab>('waiting');
-  const [branchPick, setBranch] = useState('');
+  const [branch, setBranch] = useState('all');
   const [q, setQ] = useState('');
 
   const orders = useMemo(() => live.data ?? [], [live.data]);
@@ -32,23 +32,20 @@ export default function StockWatch() {
     for (const o of orders) m.set(o.branch_id, o.branch?.name ?? o.branch_id);
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [orders]);
-  // always one branch (no "All")
-  const branch = branches.some(([id]) => id === branchPick) ? branchPick : (branches[0]?.[0] ?? '');
 
   // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
   const dayF = useDayFilter();
   const { day } = dayF;
-  const marked = useMemo(() => new Set(orders.filter((o) => o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
+  const marked = useMemo(() => new Set(orders.filter((o) => branch === 'all' || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
   const lists = useMemo(() => {
     const s = q.trim().toLowerCase();
     const ok = (o: Order) =>
-      (!branch || o.branch_id === branch) &&
+      (branch === 'all' || o.branch_id === branch) &&
       (s ? orderMatches(o, s) : !day || dayOfIso(o.created_at) === day);
-    return {
-      waiting: orders.filter((o) => o.status === 'pending' && ok(o)),
-      stock: orders.filter((o) => o.status === 'in_stock' && ok(o)),
-      done: orders.filter((o) => o.status === 'delivered' && ok(o)),
-    };
+    const waiting = orders.filter((o) => o.status === 'pending' && ok(o));
+    const stock = orders.filter((o) => o.status === 'in_stock' && ok(o));
+    const done = orders.filter((o) => o.status === 'delivered' && ok(o));
+    return { all: [...waiting, ...stock, ...done], waiting, stock, done };
   }, [orders, branch, q, day]);
   const shown = lists[tab];
   const problems = orders.filter((o) => o.status !== 'delivered' && receivedCount(o).issues > 0).length;
@@ -105,6 +102,7 @@ export default function StockWatch() {
                 value={tab}
                 onChange={setTab}
                 options={[
+                  { value: 'all', label: t('All {0}', [lists.all.length]) },
                   { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
                   { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
                   { value: 'done', label: t('📜 History') },
@@ -112,7 +110,7 @@ export default function StockWatch() {
               />
               <View style={st.divider} />
               <Text style={st.filterLabel}>{t('📍 Branch')}</Text>
-              <Chips value={branch} onChange={setBranch} options={branches.map(([id, name]) => ({ value: id, label: t(name) }))} />
+              <Chips value={branch} onChange={setBranch} options={[{ value: 'all', label: t('All branches') }, ...branches.map(([id, name]) => ({ value: id, label: t(name) }))]} />
             </View>
             {live.error ? <Banner tone="error" text={live.error} /> : null}
             {!live.data && !live.error ? <Loading /> : null}

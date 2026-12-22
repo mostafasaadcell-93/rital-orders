@@ -58,14 +58,14 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
   const router = useRouter();
   const canWrite = useCanWriteArrivals();
   // a factory's page shows its arrivals; the main list opens on 🟡 Available
-  const [view, setView] = useState<'available' | 'history'>(factoryId ? 'history' : 'available');
+  const [view, setView] = useState<'available' | 'all'>(factoryId ? 'all' : 'available');
   const live = useLive(() => fetchArrivals(factoryId), [factoryId], `arrivals-${factoryId ?? 'all'}`, 'stock_arrivals');
   const avail = useLive(() => (factoryId ? Promise.resolve([] as AvailableItem[]) : fetchAvailable()), [factoryId], `available-${factoryId ?? 'all'}`, 'stock_moves');
   const [q, setQ] = useState('');
-  const [payer, setPayer] = useState<PaidBy>('damour');
+  const [payer, setPayer] = useState<'all' | PaidBy>('all');
   const words = useMemo(() => norm(q).split(' ').filter(Boolean), [q]);
   const list = useMemo(() => {
-    const all = (live.data ?? []).filter((a) => a.paid_by === payer);
+    const all = (live.data ?? []).filter((a) => payer === 'all' || a.paid_by === payer);
     if (!words.length) return all;
     return all.filter((a) => {
       const h = norm(
@@ -77,7 +77,7 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
     });
   }, [live.data, words, payer]);
   const available = useMemo(() => {
-    const all = (avail.data ?? []).filter((i) => i.paid_by === payer);
+    const all = (avail.data ?? []).filter((i) => payer === 'all' || i.paid_by === payer);
     if (!words.length) return all;
     return all.filter((i) => {
       const f = factoryById(i.factory_id);
@@ -85,7 +85,7 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
       return words.every((w) => h.includes(w));
     });
   }, [avail.data, words, payer]);
-  const availPieces = (avail.data ?? []).filter((i) => i.paid_by === payer).reduce((n, i) => n + i.left_qty, 0);
+  const availPieces = (avail.data ?? []).reduce((n, i) => n + i.left_qty, 0);
   const showAvail = view === 'available' && !factoryId;
   const cur = showAvail ? avail : live;
 
@@ -99,14 +99,14 @@ export function ArrivalsList({ base, factoryId }: { base: string; factoryId?: st
           onChange={setView}
           options={[
             { value: 'available', label: avail.data ? tn(availPieces, '🟡 Available (1)', '🟡 Available ({0})') : t('🟡 Available') },
-            { value: 'history', label: t('📜 Arrivals history') },
+            { value: 'all', label: t('📥 All arrivals') },
           ]}
         />
       ) : null}
       <Chips
         value={payer}
         onChange={setPayer}
-        options={PAYERS.map((x) => ({ value: x.value, label: `💳 ${x.label()}` }))}
+        options={[{ value: 'all' as const, label: t('💳 All') }, ...PAYERS.map((x) => ({ value: x.value, label: `💳 ${x.label()}` }))]}
       />
       <TextInput
         value={q}

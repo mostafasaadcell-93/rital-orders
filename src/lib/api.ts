@@ -579,7 +579,9 @@ export type SoldOrder = {
   balance: number;
   currency: string;
 };
-export async function fetchSoldOrders(userId: string): Promise<SoldOrder[]> {
+export async function fetchSoldOrders(userId: string | string[]): Promise<SoldOrder[]> {
+  const ids = Array.isArray(userId) ? userId : [userId];
+  if (!ids.length) return [];
   type Row = {
     id: string;
     order_no: string | null;
@@ -599,7 +601,7 @@ export async function fetchSoldOrders(userId: string): Promise<SoldOrder[]> {
       .select(
         'id, order_no, client_name, title, status, branch_id, created_at, delivered_at, items:order_items(id, qty), priv:order_private(total, discount, delivery_fee, deposit, item_prices, currency), payments:order_payments(amount)',
       )
-      .eq('created_by', userId)
+      .in('created_by', ids)
       .order('created_at', { ascending: false })
       .range(a, b) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
   );

@@ -17,7 +17,7 @@ import { C, R } from '@/lib/theme';
 import type { Order } from '@/lib/types';
 import { receivedCount } from '@/lib/worker-actions';
 
-type Tab = 'none' | 'set' | 'done';
+type Tab = 'all' | 'none' | 'set' | 'done';
 type Row = { kind: 'head'; key: string; text: string; late?: boolean } | { kind: 'order'; key: string; o: Order };
 
 export default function Dispatch() {
@@ -26,7 +26,7 @@ export default function Dispatch() {
   const live = useLive(fetchDispatchOrders, [], 'dispatch');
   const orders = useMemo(() => live.data ?? [], [live.data]);
   const [tab, setTab] = useState<Tab>('none');
-  const [branchPick, setBranch] = useState('');
+  const [branch, setBranch] = useState('all');
   const [q, setQ] = useState('');
   const [picking, setPicking] = useState<Order | null>(null);
   const [branches, setBranches] = useState(cachedBranches);
@@ -35,8 +35,6 @@ export default function Dispatch() {
       .then(setBranches)
       .catch(() => {});
   }, []);
-  // always one branch (no "All")
-  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (branches[0]?.id ?? '');
 
   // where to deliver (address + phone only)
   const [info, setInfo] = useState<Record<string, DeliveryInfo>>({});
@@ -53,19 +51,19 @@ export default function Dispatch() {
   // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
   const dayF = useDayFilter();
   const { day } = dayF;
-  const marked = useMemo(() => new Set(orders.filter((o) => !branch || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
+  const marked = useMemo(() => new Set(orders.filter((o) => branch === 'all' || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
   const searching = !!q.trim();
   const lists = useMemo(() => {
-    const mine = orders.filter((o) => (!branch || o.branch_id === branch) && (searching || !day || dayOfIso(o.created_at) === day));
+    const mine = orders.filter((o) => (branch === 'all' || o.branch_id === branch) && (searching || !day || dayOfIso(o.created_at) === day));
     const open = mine.filter((o) => o.status !== 'delivered');
-    return { none: open.filter((o) => !o.driver), set: open.filter((o) => !!o.driver), done: mine.filter((o) => o.status === 'delivered') };
+    return { all: mine, none: open.filter((o) => !o.driver), set: open.filter((o) => !!o.driver), done: mine.filter((o) => o.status === 'delivered') };
   }, [orders, branch, day, searching]);
 
   // grouped by delivery date: late, today, tomorrow, then each day, then "no date"
   const rows = useMemo<Row[]>(() => {
     const query = q.trim();
     const list = lists[tab].filter((o) => !query || orderMatches(o, query) || `${info[o.id]?.client_address ?? ''} ${info[o.id]?.client_phone ?? ''}`.toLowerCase().includes(query.toLowerCase()));
-    if (tab === 'done') return list.map((o) => ({ kind: 'order', key: o.id, o }));
+    if (tab === 'done' || tab === 'all') return list.map((o) => ({ kind: 'order', key: o.id, o }));
     const byDay = new Map<string, Order[]>();
     for (const o of list) {
       const k = !o.delivery_date ? 'zz-none' : o.delivery_date < today ? '0-late' : o.delivery_date;
@@ -132,6 +130,7 @@ export default function Dispatch() {
                 value={tab}
                 onChange={setTab}
                 options={[
+                  { value: 'all', label: t('All {0}', [lists.all.length]) },
                   { value: 'none', label: t('🚚 No driver {0}', [lists.none.length]) },
                   { value: 'set', label: t('✅ Has a driver {0}', [lists.set.length]) },
                   { value: 'done', label: t('📜 Delivered') },
@@ -139,7 +138,7 @@ export default function Dispatch() {
               />
               <View style={st.divider} />
               <Text style={st.filterLabel}>{t('📍 Branch')}</Text>
-              <Chips value={branch} onChange={setBranch} options={branches.map((b) => ({ value: b.id, label: t(b.name) }))} />
+              <Chips value={branch} onChange={setBranch} options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]} />
             </View>
             {!live.data && !live.error ? <Loading /> : null}
           </View>

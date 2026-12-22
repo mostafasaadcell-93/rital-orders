@@ -16,7 +16,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 import { ownerLike, type Branch, type OrderStatus, type Profile } from '@/lib/types';
 
-type SoldFilter = OrderStatus | 'owed';
+type SoldFilter = 'all' | OrderStatus | 'owed';
 
 export default function OrderHistory() {
   const router = useRouter();
@@ -39,14 +39,19 @@ export default function OrderHistory() {
       .catch(() => {});
   }, [isOwner]);
   const picked = team.find((p) => p.id === userPick);
-  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (picked?.branch_id ?? branches[0]?.id ?? '');
-  const people = team.filter((p) => p.branch_id === branch).sort((a, b) => Number(!!a.removed_at) - Number(!!b.removed_at));
-  const userId = isOwner ? (people.some((p) => p.id === userPick) ? userPick : (people[0]?.id ?? '')) : (profile?.id ?? '');
+  // 'all' = every branch / every employee
+  const branch = branchPick === 'all' || branches.some((b) => b.id === branchPick) ? branchPick : (picked?.branch_id ?? branches[0]?.id ?? '');
+  const people = team.filter((p) => branch === 'all' || p.branch_id === branch).sort((a, b) => Number(!!a.removed_at) - Number(!!b.removed_at));
+  const userId = isOwner ? (userPick === 'all' || people.some((p) => p.id === userPick) ? userPick : (people[0]?.id ?? '')) : (profile?.id ?? '');
+  const ids = useMemo(() => (userId === 'all' ? people.map((p) => p.id) : userId ? [userId] : []), [userId, people]);
+  const idsKey = ids.join(',');
   const person = isOwner ? people.find((p) => p.id === userId) : profile;
+  const branchName = branches.find((b) => b.id === branch)?.name;
+  const who = userId === 'all' ? (branch === 'all' || !branchName ? t('👥 Everyone') : t('👥 Everyone in {0}', [t(branchName)])) : person ? `👤 ${person.full_name}` : '';
 
-  const live = useLive(() => (userId ? fetchSoldOrders(userId) : Promise.resolve([] as SoldOrder[])), [userId], `sold-${userId}`, 'orders');
+  const live = useLive(() => (ids.length ? fetchSoldOrders(ids) : Promise.resolve([] as SoldOrder[])), [idsKey], `sold-${idsKey}`, 'orders');
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<SoldFilter>('pending');
+  const [filter, setFilter] = useState<SoldFilter>('all');
   const everything = useMemo(() => live.data ?? [], [live.data]);
   // 📅 day the order was made: today on open, ✕ = every day (the stats card always counts every day)
   const dayF = useDayFilter();
@@ -65,7 +70,7 @@ export default function OrderHistory() {
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean);
     return all.filter((o) => {
-      if (filter === 'owed' ? !(o.balance > 0.001) : o.status !== filter) return false;
+      if (filter !== 'all' && (filter === 'owed' ? !(o.balance > 0.001) : o.status !== filter)) return false;
       if (!words.length) return true;
       const h = norm([o.order_no, o.client_name, o.title].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
@@ -127,22 +132,22 @@ export default function OrderHistory() {
                     setBranchPick(b);
                     setUserPick('');
                   }}
-                  options={branches.map((b) => ({ value: b.id, label: t(b.name) }))}
+                  options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]}
                 />
                 {people.length ? (
                   <Chips
                     value={userId}
                     onChange={setUserPick}
-                    options={people.map((p) => ({ value: p.id, label: `👤 ${p.full_name}${p.removed_at ? ` (${t('left')})` : ''}` }))}
+                    options={[{ value: 'all', label: t('👥 All employees') }, ...people.map((p) => ({ value: p.id, label: `👤 ${p.full_name}${p.removed_at ? ` (${t('left')})` : ''}` }))]}
                   />
                 ) : (
                   <Text style={st.muted}>{t('No employees in this branch yet.')}</Text>
                 )}
               </>
             ) : null}
-            {person ? (
+            {who ? (
               <Card>
-                <Text style={st.who}>👤 {person.full_name}</Text>
+                <Text style={st.who}>{who}</Text>
                 <View style={st.grid}>
                   <Stat label={t('This month')} big={tn(stats.monthCount, '1 order', '{0} orders')} small={money(stats.monthSold)} />
                   <Stat label={t('This year')} big={tn(stats.yearCount, '1 order', '{0} orders')} small={money(stats.yearSold)} />
@@ -170,6 +175,7 @@ export default function OrderHistory() {
                   value={filter}
                   onChange={setFilter}
                   options={[
+                    { value: 'all', label: t('All {0}', [all.length]) },
                     { value: 'pending', label: t('Pending {0}', [counts.pending]) },
                     { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
                     { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },

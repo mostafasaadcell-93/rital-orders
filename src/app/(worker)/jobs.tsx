@@ -14,21 +14,19 @@ import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { LangToggle } from '@/components/Lang';
 
-type Tab = 'waiting' | 'stock' | 'done';
+type Tab = 'all' | 'waiting' | 'stock' | 'done';
 
 export default function Jobs() {
   const router = useRouter();
   const { profile, signOut } = useAuth();
   const [tab, setTab] = useState<Tab>('waiting');
-  const [branchPick, setBranch] = useState<string>('');
+  const [branch, setBranch] = useState<string>('all');
   const [busy, setBusy] = useState<string | null>(null);
   const live = useLive(fetchWorkerOrders, [], 'worker');
   const [branches, setBranches] = useState(cachedBranches);
   useEffect(() => {
     fetchBranches().then(setBranches).catch(() => {});
   }, []);
-  // always one branch (no "All")
-  const branch = branches.some((b) => b.id === branchPick) ? branchPick : (branches[0]?.id ?? '');
   const orders = useMemo(() => live.data ?? [], [live.data]);
 
   // 🔎 search: instantly in the app (everything on the order), plus the database for the client's
@@ -52,7 +50,7 @@ export default function Jobs() {
     const pool = [...orders, ...(server.q === query ? server.extra : [])];
     const rank = (o: Order) => (o.status === 'pending' ? 0 : o.status === 'in_stock' ? 1 : 2);
     return pool
-      .filter((o) => (!branch || o.branch_id === branch) && (orderMatches(o, query) || serverIds.has(o.id)))
+      .filter((o) => (branch === 'all' || o.branch_id === branch) && (orderMatches(o, query) || serverIds.has(o.id)))
       .sort((a, b) => rank(a) - rank(b) || (b.delivered_at ?? b.created_at).localeCompare(a.delivered_at ?? a.created_at));
   }, [query, orders, server, branch]);
   const searching = !!query;
@@ -60,14 +58,13 @@ export default function Jobs() {
   // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
   const dayF = useDayFilter();
   const { day } = dayF;
-  const marked = useMemo(() => new Set(orders.filter((o) => !branch || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
+  const marked = useMemo(() => new Set(orders.filter((o) => branch === 'all' || o.branch_id === branch).map((o) => dayOfIso(o.created_at))), [orders, branch]);
   const lists = useMemo(() => {
-    const inBranch = (o: Order) => (!branch || o.branch_id === branch) && (!day || dayOfIso(o.created_at) === day);
-    return {
-      waiting: orders.filter((o) => o.status === 'pending' && inBranch(o)),
-      stock: orders.filter((o) => o.status === 'in_stock' && inBranch(o)),
-      done: orders.filter((o) => o.status === 'delivered' && inBranch(o)),
-    };
+    const inBranch = (o: Order) => (branch === 'all' || o.branch_id === branch) && (!day || dayOfIso(o.created_at) === day);
+    const waiting = orders.filter((o) => o.status === 'pending' && inBranch(o));
+    const stock = orders.filter((o) => o.status === 'in_stock' && inBranch(o));
+    const done = orders.filter((o) => o.status === 'delivered' && inBranch(o));
+    return { all: [...waiting, ...stock, ...done], waiting, stock, done };
   }, [orders, branch, day]);
   const shown = searching ? results : lists[tab];
   // History: grouped by delivery day, newest first
@@ -138,6 +135,7 @@ export default function Jobs() {
               value={tab}
               onChange={setTab}
               options={[
+                { value: 'all', label: t('All {0}', [lists.all.length]) },
                 { value: 'waiting', label: t('⏳ From factory {0}', [lists.waiting.length]) },
                 { value: 'stock', label: t('📦 In stock {0}', [lists.stock.length]) },
                 { value: 'done', label: t('📜 History') },
@@ -148,7 +146,7 @@ export default function Jobs() {
               <Chips
                 value={branch}
                 onChange={setBranch}
-                options={branches.map((b) => ({ value: b.id, label: t(b.name) }))}
+                options={[{ value: 'all', label: t('All branches') }, ...branches.map((b) => ({ value: b.id, label: t(b.name) }))]}
               />
             ) : null}
           </View>
@@ -158,8 +156,8 @@ export default function Jobs() {
             <Empty title={t('Nothing found')} text={t('Try another word: part of the client name, a product, a color, a factory, or 6+ digits of the phone.')} />
           ) : live.data ? (
             <Empty
-              title={tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
-              text={day ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
+              title={tab === 'all' ? t('Nothing here') : tab === 'waiting' ? t('Nothing waiting from factories 🎉') : tab === 'stock' ? t('Nothing in stock to deliver') : t('Nothing delivered lately')}
+              text={day ? t('No orders made on this day. Tap ✕ on 📅 to see every day, or pick another day.') : tab === 'all' || tab === 'waiting' ? undefined : tab === 'stock' ? t('Orders land here when all their products are switched ON.') : t('Delivered orders of the last 3 months show here, by day.')}
             />
           ) : live.error ? undefined : (
             <Loading />
