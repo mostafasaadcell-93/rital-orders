@@ -132,10 +132,42 @@ function DayPicker({ value, marked, onPick, onClose }: { value: string | null; m
   );
 }
 
+// ⬇️ Newest first / ⬆️ Oldest first: one chip, tap to flip
+export type SortDir = 'new' | 'old';
+let lastDir: SortDir = 'new'; // remembered while the app is open
+export function useSortDir() {
+  const [dir, setDir] = useState<SortDir>(lastDir);
+  return {
+    dir,
+    setDir: (d: SortDir) => {
+      lastDir = d;
+      setDir(d);
+    },
+  };
+}
+export function sortByDate<T>(list: T[], dir: SortDir, date: (x: T) => string | null | undefined): T[] {
+  return [...list].sort((a, b) => {
+    const x = date(a) ?? '';
+    const y = date(b) ?? '';
+    return dir === 'new' ? y.localeCompare(x) : x.localeCompare(y);
+  });
+}
+export function SortChip({ dir, onChange }: { dir: SortDir; onChange: (d: SortDir) => void }) {
+  return (
+    <Pressable
+      onPress={() => onChange(dir === 'new' ? 'old' : 'new')}
+      accessibilityRole="button"
+      style={[s.chip, s.chipMain, s.sortChip]}>
+      <Text style={[s.chipTxt, { color: C.wine }]}>{dir === 'new' ? t('⬇️ Newest first') : t('⬆️ Oldest first')}</Text>
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: C.stone },
   chipOn: { backgroundColor: C.wine },
   chipMain: { paddingHorizontal: 14, paddingVertical: 8 },
+  sortChip: { borderWidth: 1.5, borderColor: C.wine, backgroundColor: C.white },
   chipTxt: { fontSize: 15, fontWeight: '700', color: C.ink },
   x: { paddingRight: 12, paddingLeft: 2, paddingVertical: 8 },
   xTxt: { color: C.white, fontWeight: '900', fontSize: 13 },

@@ -939,4 +939,6 @@ export const AR: Record<string, string> = {
   "👥 All employees": "👥 كل الموظفين",
   "👥 Everyone in {0}": "👥 الجميع في {0}",
   "👥 Everyone": "👥 الجميع",
+  "⬇️ Newest first": "⬇️ الأحدث أولاً",
+  "⬆️ Oldest first": "⬆️ الأقدم أولاً",
 };

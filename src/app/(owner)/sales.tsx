@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
+import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { Banner, Card, Chips, Empty, Loading, StatusPill } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchSoldOrders, fetchWorkers, useLive, type SoldOrder } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -67,15 +67,17 @@ export default function OrderHistory() {
     }),
     [all],
   );
+  const sort = useSortDir();
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean);
-    return all.filter((o) => {
+    const out = all.filter((o) => {
       if (filter !== 'all' && (filter === 'owed' ? !(o.balance > 0.001) : o.status !== filter)) return false;
       if (!words.length) return true;
       const h = norm([o.order_no, o.client_name, o.title].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
     });
-  }, [all, q, filter]);
+    return sortByDate(out, sort.dir, (o) => o.created_at);
+  }, [all, q, filter, sort.dir]);
 
   // the numbers: this month / this year / still open / still owed
   const [now] = useState(() => new Date());
@@ -171,7 +173,12 @@ export default function OrderHistory() {
             {userId ? (
               <View style={{ marginTop: 10 }}>
                 <Chips<SoldFilter>
-                  leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
+                  leading={
+                <>
+                  <DayChip day={day} onChange={dayF.setDay} marked={marked} />
+                  <SortChip dir={sort.dir} onChange={sort.setDir} />
+                </>
+              }
                   value={filter}
                   onChange={setFilter}
                   options={[

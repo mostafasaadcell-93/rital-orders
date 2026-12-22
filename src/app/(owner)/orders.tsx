@@ -1,7 +1,7 @@
 import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
+import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranchMoney, fetchBranchOrders, fetchOrdersByIds, searchOrderIds, useLive, type Money } from '@/lib/api';
 import { orderMatches } from '@/lib/search';
@@ -81,15 +81,17 @@ export default function Orders() {
     }, 400);
     return () => clearTimeout(timer);
   }, [query, orders, branchId]);
+  const sort = useSortDir();
   const shown = useMemo(() => {
     const hits = new Set(server.q === query ? server.ids : []);
     const pool = query && server.q === query ? [...orders, ...server.extra] : query ? orders : dayOrders;
-    return pool.filter(
+    const list = pool.filter(
       (o) =>
         (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
         (!query || orderMatches(o, query) || hits.has(o.id)),
     );
-  }, [orders, dayOrders, filter, query, owes, server]);
+    return sortByDate(list, sort.dir, (o) => o.created_at);
+  }, [orders, dayOrders, filter, query, owes, server, sort.dir]);
 
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
@@ -187,7 +189,12 @@ export default function Orders() {
             ))}
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <Chips<Filter>
-              leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
+              leading={
+                <>
+                  <DayChip day={day} onChange={dayF.setDay} marked={marked} />
+                  <SortChip dir={sort.dir} onChange={sort.setDir} />
+                </>
+              }
               value={filter}
               onChange={setFilter}
               options={[

@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
+import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
 import { cachedBranches, fetchBranches, fetchOrdersByIds, fetchWorkerOrders, searchOrderIds, useLive } from '@/lib/api';
@@ -66,7 +66,12 @@ export default function Jobs() {
     const done = orders.filter((o) => o.status === 'delivered' && inBranch(o));
     return { all: [...waiting, ...stock, ...done], waiting, stock, done };
   }, [orders, branch, day]);
-  const shown = searching ? results : lists[tab];
+  const sort = useSortDir();
+  // History by delivery day, the rest by the day the order was made
+  const shown = useMemo(
+    () => (searching ? results : sortByDate(lists[tab], sort.dir, (o) => (tab === 'done' ? (o.delivered_at ?? o.created_at) : o.created_at))),
+    [searching, results, lists, tab, sort.dir],
+  );
   // History: grouped by delivery day, newest first
   type Row = Order | { header: string; n: number };
   const rows = useMemo<Row[]>(() => {
@@ -131,7 +136,12 @@ export default function Jobs() {
               <Text style={st.found}>{tn(results.length, '🔎 1 order found (all tabs)', '🔎 {0} orders found (all tabs)')}</Text>
             ) : (
             <Chips<Tab>
-              leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
+              leading={
+                <>
+                  <DayChip day={day} onChange={dayF.setDay} marked={marked} />
+                  <SortChip dir={sort.dir} onChange={sort.setDir} />
+                </>
+              }
               value={tab}
               onChange={setTab}
               options={[

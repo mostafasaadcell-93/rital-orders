@@ -2,7 +2,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
+import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { AccountantTabs } from '@/components/AccountantTabs';
 import { LangToggle } from '@/components/Lang';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
@@ -47,7 +47,12 @@ export default function StockWatch() {
     const done = orders.filter((o) => o.status === 'delivered' && ok(o));
     return { all: [...waiting, ...stock, ...done], waiting, stock, done };
   }, [orders, branch, q, day]);
-  const shown = lists[tab];
+  const sort = useSortDir();
+  // History by delivery day, the rest by the day the order was made
+  const shown = useMemo(
+    () => sortByDate(lists[tab], sort.dir, (o) => (tab === 'done' ? (o.delivered_at ?? o.created_at) : o.created_at)),
+    [lists, tab, sort.dir],
+  );
   const problems = orders.filter((o) => o.status !== 'delivered' && receivedCount(o).issues > 0).length;
 
   type Row = Order | { header: string };
@@ -98,7 +103,12 @@ export default function StockWatch() {
             <TextInput value={q} onChangeText={setQ} placeholder={t('Search client, order no, worker...')} placeholderTextColor="#A9A1A0" style={st.search} />
             <View style={st.filters}>
               <Chips
-                leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
+                leading={
+                <>
+                  <DayChip day={day} onChange={dayF.setDay} marked={marked} />
+                  <SortChip dir={sort.dir} onChange={sort.setDir} />
+                </>
+              }
                 value={tab}
                 onChange={setTab}
                 options={[

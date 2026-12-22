@@ -3,7 +3,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DayChip, dayOfIso, useDayFilter } from '@/components/DayFilter';
+import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { DriverPicker } from '@/components/DriverPicker';
 import { LangToggle } from '@/components/Lang';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
@@ -59,10 +59,12 @@ export default function Dispatch() {
     return { all: mine, none: open.filter((o) => !o.driver), set: open.filter((o) => !!o.driver), done: mine.filter((o) => o.status === 'delivered') };
   }, [orders, branch, day, searching]);
 
+  const sort = useSortDir();
   // grouped by delivery date: late, today, tomorrow, then each day, then "no date"
   const rows = useMemo<Row[]>(() => {
     const query = q.trim();
-    const list = lists[tab].filter((o) => !query || orderMatches(o, query) || `${info[o.id]?.client_address ?? ''} ${info[o.id]?.client_phone ?? ''}`.toLowerCase().includes(query.toLowerCase()));
+    const byDate = (o: Order) => (tab === 'done' ? (o.delivered_at ?? o.created_at) : o.created_at);
+    const list = sortByDate(lists[tab], sort.dir, byDate).filter((o) => !query || orderMatches(o, query) || `${info[o.id]?.client_address ?? ''} ${info[o.id]?.client_phone ?? ''}`.toLowerCase().includes(query.toLowerCase()));
     if (tab === 'done' || tab === 'all') return list.map((o) => ({ kind: 'order', key: o.id, o }));
     const byDay = new Map<string, Order[]>();
     for (const o of list) {
@@ -71,7 +73,7 @@ export default function Dispatch() {
     }
     const out: Row[] = [];
     for (const k of [...byDay.keys()].sort()) {
-      const items = byDay.get(k)!.sort((a, b) => (a.delivery_date ?? '').localeCompare(b.delivery_date ?? ''));
+      const items = byDay.get(k)!; // already newest/oldest first
       const text =
         k === '0-late'
           ? t('⚠️ Late (date passed)')
@@ -86,7 +88,7 @@ export default function Dispatch() {
       for (const o of items) out.push({ kind: 'order', key: o.id, o });
     }
     return out;
-  }, [lists, tab, q, info, today, tomorrow]);
+  }, [lists, tab, q, info, today, tomorrow, sort.dir]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -126,7 +128,12 @@ export default function Dispatch() {
             />
             <View style={st.filters}>
               <Chips<Tab>
-                leading={<DayChip day={day} onChange={dayF.setDay} marked={marked} />}
+                leading={
+                <>
+                  <DayChip day={day} onChange={dayF.setDay} marked={marked} />
+                  <SortChip dir={sort.dir} onChange={sort.setDir} />
+                </>
+              }
                 value={tab}
                 onChange={setTab}
                 options={[
