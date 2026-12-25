@@ -119,6 +119,120 @@ export function DriverPicker({ order, onClose, onDone }: Props) {
   );
 }
 
+// 🚚 "Which driver took it?": pick one (or add a new one), then confirm.
+// Used when the worker finishes an order and when stock is sent out of the warehouse.
+export function DriverConfirm({
+  title,
+  sub,
+  initial,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  sub?: string;
+  initial?: string | null;
+  confirmLabel: (driverName: string) => string;
+  onConfirm: (driverId: string, driverName: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [drivers, setDrivers] = useState<Driver[]>(cachedDrivers);
+  const [pick, setPick] = useState<string | null>(initial ?? null);
+  const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetchDrivers()
+      .then((d) => {
+        setDrivers(d);
+        if (!d.length) setAdding(true);
+      })
+      .catch(() => {});
+  }, []);
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return s ? drivers.filter((d) => d.name.toLowerCase().includes(s) || (d.phone ?? '').includes(s)) : drivers;
+  }, [drivers, q]);
+  const chosen = drivers.find((d) => d.id === pick) ?? null;
+
+  async function add() {
+    if (name.trim().length < 2) return say(t('Driver name'), t('Write the driver’s name.'));
+    setBusy(true);
+    try {
+      const d = await addDriver(name, phone);
+      setDrivers((list) => [...list, d].sort((a, b) => a.name.localeCompare(b.name)));
+      setPick(d.id);
+      setAdding(false);
+      setName('');
+      setPhone('');
+    } catch (e) {
+      say(t('Could not add'), friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm() {
+    if (!pick) return;
+    setBusy(true);
+    try {
+      await onConfirm(pick, chosen?.name ?? '');
+      onClose();
+    } catch (e) {
+      say(t('Could not save'), friendlyError(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={st.head}>
+            <Text style={st.title}>{title}</Text>
+            {sub ? <Text style={st.sub}>{sub}</Text> : null}
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+            {drivers.length > 6 ? (
+              <TextInput value={q} onChangeText={setQ} placeholder={t('Search driver...')} placeholderTextColor="#A9A1A0" style={st.search} />
+            ) : null}
+            {!drivers.length ? <Banner tone="warn" text={t('No drivers yet. Add the first one below.')} /> : null}
+            {shown.map((d) => {
+              const on = d.id === pick;
+              return (
+                <Pressable key={d.id} onPress={() => setPick(d.id)} disabled={busy} style={[st.row, on && st.rowOn]}>
+                  <View style={[st.radio, on && st.radioOn]}>{on ? <View style={st.dot} /> : null}</View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[st.name, on && { color: C.wine }]}>{d.name}</Text>
+                    {d.phone ? <Text style={st.phone}>{d.phone}</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+            {adding ? (
+              <View style={st.addBox}>
+                <Text style={st.addTitle}>{t('＋ New driver')}</Text>
+                <Field label={t('Driver name')} value={name} onChangeText={setName} placeholder={t('e.g. Ahmad')} />
+                <Field label={t('Phone (optional)')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+961 70 000 000" />
+                <Btn title={t('Add this driver')} busy={busy} onPress={add} />
+              </View>
+            ) : (
+              <Btn title={t('＋ Add a new driver')} kind="soft" style={{ marginTop: 6 }} onPress={() => setAdding(true)} />
+            )}
+          </ScrollView>
+          <View style={[st.bar, { gap: 10 }]}>
+            <Btn title={chosen ? confirmLabel(chosen.name) : t('Choose the driver first')} big busy={busy} disabled={!chosen} onPress={confirm} />
+            <Btn title={t('Cancel')} kind="ghost" onPress={onClose} />
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
 // The driver line on an order: "🚚 Ahmad · 📞" + change, or "🚚 Choose a driver"
 // owner / supervisor / 🚚 delivery supervisor choose; everyone else (employees) only sees who it is
 export function DriverLine({ order, onChanged }: { order: Order; onChanged: () => void }) {

@@ -253,6 +253,7 @@ export type StockMove = {
   undone_at: string | null;
   who?: { full_name: string } | null;
   undoer?: { full_name: string } | null;
+  driver?: { name: string } | null; // 🚚 who carried it
   branch?: { name: string } | null;
 };
 // 🟡 a product still waiting in the warehouse

@@ -21,6 +21,7 @@ import { ownerLike, type ArrivalDraftItem, type AvailableItem, type Branch, type
 import { FactoryField } from './FactoryPicker';
 import { DayChip, SortChip, dayOfIso, sortByDate, useSortDir } from './DayFilter';
 import { BranchTag } from './order-bits';
+import { DriverConfirm } from './DriverPicker';
 import { Banner, Btn, Card, Chips, Empty, Field, Loading, Photo, usePhotoUrls } from './ui';
 
 export function useCanWriteArrivals() {
@@ -360,6 +361,7 @@ function ArrivalItemCard({ i, n, onChanged }: { i: StockArrivalItem; n: number; 
               </Text>
               <Text style={st.moveSub}>
                 {t('by {0}', [m.who?.full_name ?? '—'])} · {when(m.at)}
+                {m.driver ? ` · 🚚 ${m.driver.name}` : ''}
                 {m.added ? ` · ${t('added to the order')}` : ''}
               </Text>
               {m.note ? <Text style={st.moveSub}>📝 {m.note}</Text> : null}
@@ -402,6 +404,8 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
   const [order, setOrder] = useState<SendTarget | null>(null);
   const [pick, setPick] = useState<string>(''); // an order product id, or 'add'
   const [note, setNote] = useState('');
+  const [driver, setDriver] = useState<{ id: string; name: string } | null>(null); // 🚚 who carries it (required)
+  const [pickDriver, setPickDriver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -425,8 +429,9 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
   }, [orders, q]);
 
   const name = item.name.split('\n')[0];
-  const ready =
+  const where =
     kind === 'showroom' ? !!branchId : kind === 'gallery' ? !!galleryId : kind === 'client' ? !!order && !!pick : false;
+  const ready = where && !!driver;
   const target =
     kind === 'showroom'
       ? t('{0} showroom', [t(branches.find((b) => b.id === branchId)?.name ?? '')])
@@ -449,6 +454,7 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
         orderItemId: kind === 'client' && pick !== 'add' ? pick : null,
         add: kind === 'client' && pick === 'add',
         note,
+        driverId: driver?.id ?? null,
       });
       onDone();
     } catch (e) {
@@ -574,6 +580,15 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
 
             {kind ? (
               <View style={{ marginTop: 14 }}>
+                <Text style={st.smallLabel}>{t('🚚 Driver *')}</Text>
+                <Pressable onPress={() => setPickDriver(true)} style={[st.orderRow, driver ? st.orderOn : { borderStyle: 'dashed', borderColor: C.wine }]}>
+                  <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: driver ? C.ink : C.wine }}>{driver ? `🚚 ${driver.name}` : t('Choose the driver')}</Text>
+                  <Text style={{ color: C.wine, fontWeight: '700' }}>{driver ? t('Change') : '▾'}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {kind ? (
+              <View style={{ marginTop: 14 }}>
                 <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. for the window display')} />
               </View>
             ) : null}
@@ -588,6 +603,18 @@ function SendOutSheet({ item, left, onClose, onDone }: { item: StockArrivalItem;
             />
             <Btn title={t('Cancel')} kind="ghost" onPress={onClose} style={{ marginTop: 10 }} />
           </ScrollView>
+          {pickDriver ? (
+            <DriverConfirm
+              title={t('🚚 Which driver takes it?')}
+              sub={name}
+              initial={driver?.id}
+              confirmLabel={(n) => t('✓ {0}', [n])}
+              onConfirm={async (id, n) => {
+                setDriver({ id, name: n });
+              }}
+              onClose={() => setPickDriver(false)}
+            />
+          ) : null}
         </View>
       </View>
     </Modal>

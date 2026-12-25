@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BranchTag, ReceivedProgress } from '@/components/order-bits';
 import { WorkerDriverReport } from '@/components/DriverReport';
+import { DriverConfirm } from '@/components/DriverPicker';
 import { NoteModal } from '@/components/NoteModal';
 import { TrackedItems } from '@/components/TrackedItems';
 import { Banner, Btn, Card, Empty, Loading, Section, StatusPill } from '@/components/ui';
@@ -21,6 +22,7 @@ export default function Job() {
   }, [id]);
   const live = useLive(load, [id], `job-${id}`);
   const [busy, setBusy] = useState(false);
+  const [pickDriver, setPickDriver] = useState(false); // 🚚 which driver took it?
   const [writing, setWriting] = useState<'note' | 'undo' | null>(null);
 
   if (!live.data) return live.error ? <Banner tone="error" text={friendlyError(live.error)} /> : <Loading />;
@@ -58,6 +60,7 @@ export default function Job() {
           {o.status === 'delivered' ? (
             <>
               <Text style={st.who}>{t('✅ Delivered {0} by {1}', [when(o.delivered_at), o.taker?.full_name ?? '—'])}</Text>
+              {o.driver ? <Text style={[st.line, { marginTop: 4, fontWeight: '700' }]}>{t('🚚 Driver: {0}', [o.driver.name])}</Text> : null}
               <Text style={[st.line, { marginTop: 6 }]}>
                 {t('Something broke on the way? Switch that product OFF below. The truck came back? Undo the delivery.')}
               </Text>
@@ -142,6 +145,7 @@ export default function Job() {
             big
             busy={busy}
             onPress={async () => {
+              if (a.needsDriver) return setPickDriver(true);
               setBusy(true);
               await doAction(a);
               await live.reload();
@@ -149,6 +153,19 @@ export default function Job() {
             }}
           />
         </View>
+      ) : null}
+      {pickDriver && a ? (
+        <DriverConfirm
+          title={t('🚚 Which driver took it?')}
+          sub={t('{0} · {1}', [o.order_no ?? '', o.client_name])}
+          initial={o.driver_id}
+          confirmLabel={(n) => t('✓ On the truck with {0}', [n])}
+          onConfirm={async (id) => {
+            await a.run(id);
+            await live.reload();
+          }}
+          onClose={() => setPickDriver(false)}
+        />
       ) : null}
     </View>
   );

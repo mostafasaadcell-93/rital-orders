@@ -13,6 +13,7 @@ import type { Order } from '@/lib/types';
 import { doAction, nextAction, receivedCount } from '@/lib/worker-actions';
 import { t, tn } from '@/lib/i18n';
 import { LangToggle } from '@/components/Lang';
+import { DriverConfirm } from '@/components/DriverPicker';
 
 type Tab = 'all' | 'waiting' | 'stock' | 'done';
 
@@ -22,6 +23,7 @@ export default function Jobs() {
   const [tab, setTab] = useState<Tab>('waiting');
   const [branch, setBranch] = useState<string>('all');
   const [busy, setBusy] = useState<string | null>(null);
+  const [driverFor, setDriverFor] = useState<Order | null>(null); // 🚚 which driver took it?
   const live = useLive(fetchWorkerOrders, [], 'worker');
   const [branches, setBranches] = useState(cachedBranches);
   useEffect(() => {
@@ -216,6 +218,7 @@ export default function Jobs() {
                   style={{ marginTop: 12 }}
                   busy={busy === o.id}
                   onPress={async () => {
+                    if (a.needsDriver) return setDriverFor(o);
                     setBusy(o.id);
                     await doAction(a);
                     await live.reload();
@@ -227,6 +230,19 @@ export default function Jobs() {
           );
         }}
       />
+      {driverFor ? (
+        <DriverConfirm
+          title={t('🚚 Which driver took it?')}
+          sub={t('{0} · {1}', [driverFor.order_no ?? '', driverFor.client_name])}
+          initial={driverFor.driver_id}
+          confirmLabel={(n) => t('✓ On the truck with {0}', [n])}
+          onConfirm={async (id) => {
+            await nextAction(driverFor)?.run(id);
+            await live.reload();
+          }}
+          onClose={() => setDriverFor(null)}
+        />
+      ) : null}
     </View>
   );
 }

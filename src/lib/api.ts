@@ -377,8 +377,8 @@ export async function countUnseenReports(): Promise<number> {
   ]);
   return (a.error ? 0 : (a.count ?? 0)) + (b.error ? 0 : (b.count ?? 0));
 }
-export async function markDelivered(id: string) {
-  const { error } = await supabase.rpc('mark_delivered', { p_order: id });
+export async function markDelivered(id: string, driverId?: string | null) {
+  const { error } = await supabase.rpc('mark_delivered', { p_order: id, p_driver: driverId ?? null });
   if (error) throw error;
 }
 
@@ -735,7 +735,7 @@ export async function recordFactorySend(orderId: string, factoryId: string, item
 
 // ---------- 📥 Warehouse arrivals (0018) ----------
 const ARRIVAL_SELECT =
-  'id, arrival_no, factory_id, branch_id, paid_by, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position, moves:stock_moves(id, qty, kind, to_branch, to_place, to_order, order_no, client_name, added, note, at, undone_at, who:profiles!stock_moves_by_user_fkey(full_name), undoer:profiles!stock_moves_undone_by_fkey(full_name), branch:branches(name)))';
+  'id, arrival_no, factory_id, branch_id, paid_by, notes, received_at, edited_at, factory:factories(name, name_ar), branch:branches(name), who:profiles!stock_arrivals_received_by_fkey(full_name), editor:profiles!stock_arrivals_edited_by_fkey(full_name), items:stock_arrival_items(id, name, qty, color, dimensions, notes, photos, position, moves:stock_moves(id, qty, kind, to_branch, to_place, to_order, order_no, client_name, added, note, at, undone_at, driver:drivers(name), who:profiles!stock_moves_by_user_fkey(full_name), undoer:profiles!stock_moves_undone_by_fkey(full_name), branch:branches(name)))';
 const sortArrival = (a: StockArrival) => ({
   ...a,
   items: [...(a.items ?? [])]
@@ -819,8 +819,9 @@ export async function sendStock(a: {
   orderItemId?: string | null;
   add?: boolean;
   note?: string;
+  driverId?: string | null; // 🚚 who carried it
 }) {
-  const { error } = await supabase.rpc('send_stock', {
+  const { data, error } = await supabase.rpc('send_stock', {
     p_item: a.itemId,
     p_qty: a.qty,
     p_kind: a.kind,
@@ -831,6 +832,10 @@ export async function sendStock(a: {
     p_note: a.note ?? null,
   });
   if (error) throw error;
+  if (a.driverId && data != null) {
+    const r = await supabase.rpc('set_move_driver', { p_move: data as number, p_driver: a.driverId });
+    if (r.error) throw r.error;
+  }
 }
 export async function undoStockMove(id: number) {
   const { error } = await supabase.rpc('undo_stock_move', { p_id: id });
