@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
 import { Banner, Btn, Card, Chips, Empty, Loading, Photo, StatusPill, Tag, usePhotoUrls } from '@/components/ui';
-import { cachedBranches, fetchBranchMoney, fetchBranchOrders, fetchOrdersByIds, searchOrderIds, useLive, type Money } from '@/lib/api';
+import { cachedBranches, fetchBranchMoney, fetchBranchOrders, fetchOrdersByIds, fetchSentItemIds, searchOrderIds, useLive, type Money } from '@/lib/api';
 import { orderMatches } from '@/lib/search';
 import { useAuth } from '@/lib/auth';
 import { money, when } from '@/lib/format';
@@ -19,7 +19,7 @@ import { t, tn } from '@/lib/i18n';
 import { LangToggle } from '@/components/Lang';
 import { DriverPicker } from '@/components/DriverPicker';
 
-type Filter = 'all' | OrderStatus | 'owed';
+type Filter = 'all' | OrderStatus | 'factory' | 'owed';
 
 export default function Orders() {
   const router = useRouter();
@@ -50,22 +50,39 @@ export default function Orders() {
   useFocusEffect(loadCash);
   const owes = useCallback((o: Order) => (cash[o.id]?.balance ?? 0) > 0.001, [cash]);
 
+  // 🏭 Pending is split: ⏳ not sent to the factory yet (someone must order it) / 🏭 every product sent, waiting
+  const pendingKey = useMemo(() => orders.filter((o) => o.status === 'pending').map((o) => o.id).join(','), [orders]);
+  const sentLive = useLive(() => fetchSentItemIds(pendingKey ? pendingKey.split(',') : []), [pendingKey], `sent-${branchId ?? ''}`, 'factory_sends');
+  const sentSet = useMemo(() => new Set(sentLive.data ?? []), [sentLive.data]);
+  const sentOf = useCallback(
+    (o: Order) => {
+      const items = o.items ?? [];
+      return { sent: items.filter((i) => sentSet.has(i.id)).length, total: items.length };
+    },
+    [sentSet],
+  );
+  const atFactory = useCallback((o: Order) => {
+    if (o.status !== 'pending') return false;
+    const s = sentOf(o);
+    return s.total > 0 && s.sent === s.total;
+  }, [sentOf]);
+
   // 📅 day the order was made: today on open, ✕ = every day (search looks at every day)
   const dayF = useDayFilter();
   const { day } = dayF;
   const marked = useMemo(() => new Set(orders.map((o) => dayOfIso(o.created_at))), [orders]);
   const dayOrders = useMemo(() => (day ? orders.filter((o) => dayOfIso(o.created_at) === day) : orders), [orders, day]);
   const counts = useMemo(() => {
-    const c = { all: dayOrders.length, pending: 0, in_stock: 0, delivered: 0, owed: 0, owedSum: 0 };
+    const c = { all: dayOrders.length, pending: 0, factory: 0, in_stock: 0, delivered: 0, owed: 0, owedSum: 0 };
     dayOrders.forEach((o) => {
-      c[o.status]++;
+      c[atFactory(o) ? 'factory' : o.status]++;
       if (owes(o)) {
         c.owed++;
         c.owedSum += cash[o.id].balance;
       }
     });
     return c;
-  }, [dayOrders, owes, cash]);
+  }, [dayOrders, owes, cash, atFactory]);
 
   // 🔎 search: everything in the order (Arabic ↔ English names too), and the database for the client's
   // phone and old orders that are no longer in the list
@@ -87,11 +104,12 @@ export default function Orders() {
     const pool = query && server.q === query ? [...orders, ...server.extra] : query ? orders : dayOrders;
     const list = pool.filter(
       (o) =>
-        (filter === 'all' || (filter === 'owed' ? owes(o) : o.status === filter)) &&
+        (filter === 'all' ||
+          (filter === 'owed' ? owes(o) : filter === 'factory' ? atFactory(o) : filter === 'pending' ? o.status === 'pending' && !atFactory(o) : o.status === filter)) &&
         (!query || orderMatches(o, query) || hits.has(o.id)),
     );
     return sortByDate(list, sort.dir, (o) => o.created_at);
-  }, [orders, dayOrders, filter, query, owes, server, sort.dir]);
+  }, [orders, dayOrders, filter, query, owes, server, sort.dir, atFactory]);
 
   const thumbs = usePhotoUrls(shown.slice(0, 40).map((o) => o.items?.[0]?.photos[0]).filter((p): p is string => !!p));
 
@@ -199,7 +217,8 @@ export default function Orders() {
               onChange={setFilter}
               options={[
                 { value: 'all', label: t('All {0}', [counts.all]) },
-                { value: 'pending', label: t('Pending {0}', [counts.pending]) },
+                { value: 'pending', label: t('⏳ Pending {0}', [counts.pending]) },
+                { value: 'factory', label: t('🏭 At factory {0}', [counts.factory]) },
                 { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
                 { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },
                 { value: 'owed', label: t('💰 Owed {0}', [counts.owed]) },
@@ -229,6 +248,7 @@ export default function Orders() {
             thumb={thumbs[o.items?.[0]?.photos[0] ?? '']}
             onPress={() => router.push(`/order/${o.id}`)}
             onDriver={canChooseDriver ? () => setDriverFor(o) : undefined}
+            sent={o.status === 'pending' && sentLive.data ? sentOf(o) : undefined}
           />
         )}
       />
@@ -240,7 +260,21 @@ export default function Orders() {
   );
 }
 
-function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Money; thumb?: string; onPress: () => void; onDriver?: () => void }) {
+function OrderRow({
+  o,
+  cash,
+  thumb,
+  onPress,
+  onDriver,
+  sent,
+}: {
+  o: Order;
+  cash?: Money;
+  thumb?: string;
+  onPress: () => void;
+  onDriver?: () => void;
+  sent?: { sent: number; total: number };
+}) {
   const first = o.items?.[0]?.photos[0];
   const rc = receivedCount(o);
   return (
@@ -266,6 +300,17 @@ function OrderRow({ o, cash, thumb, onPress, onDriver }: { o: Order; cash?: Mone
             )}
             <Text style={st.meta}>{when(o.updated_at)}</Text>
           </View>
+          {sent && sent.total ? (
+            <View style={{ marginTop: 6 }}>
+              {sent.sent === 0 ? (
+                <Tag text={t('🏭 Not sent to factory yet')} color={C.white} bg="#B5651D" />
+              ) : sent.sent < sent.total ? (
+                <Tag text={t('🏭 {0}/{1} sent to factory', [sent.sent, sent.total])} color="#8A4B12" bg="#FBE7D3" />
+              ) : (
+                <Tag text={t('🏭 At the factory')} color="#5B4A8A" bg="#ECE7F8" />
+              )}
+            </View>
+          ) : null}
           {rc.issues && o.status !== 'delivered' ? (
             <View style={{ marginTop: 6 }}>
               <Tag text={tn(rc.issues, '⚠️ 1 problem reported', '⚠️ {0} problems reported')} color={C.white} bg={C.danger} />

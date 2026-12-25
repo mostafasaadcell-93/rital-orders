@@ -698,6 +698,16 @@ export async function fetchOrderSends(orderId: string): Promise<FactorySend[]> {
   if (error) throw error;
   return data as unknown as FactorySend[];
 }
+// which products of these orders were already sent to a factory (🏭 At factory vs ⏳ Pending)
+export async function fetchSentItemIds(orderIds: string[]): Promise<string[]> {
+  const out = new Set<string>();
+  for (let i = 0; i < orderIds.length; i += 150) {
+    const { data, error } = await supabase.from('factory_sends').select('item_ids').in('order_id', orderIds.slice(i, i + 150));
+    if (error) throw error;
+    for (const r of data ?? []) for (const x of (r.item_ids as string[]) ?? []) out.add(x);
+  }
+  return [...out];
+}
 // a factory's history of PDFs
 export async function fetchFactorySends(factoryId: string): Promise<FactorySend[]> {
   const { data, error } = await supabase
