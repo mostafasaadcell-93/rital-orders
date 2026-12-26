@@ -578,6 +578,7 @@ export type SoldOrder = {
   paid: number;
   balance: number;
   currency: string;
+  itemIds: string[]; // to tell ⏳ Pending from 🏭 At factory
 };
 export async function fetchSoldOrders(userId: string | string[]): Promise<SoldOrder[]> {
   const ids = Array.isArray(userId) ? userId : [userId];
@@ -623,6 +624,7 @@ export async function fetchSoldOrders(userId: string | string[]): Promise<SoldOr
       paid,
       balance: Math.round((total - paid) * 100) / 100,
       currency: p?.currency ?? 'USD',
+      itemIds: (r.items ?? []).map((i) => i.id),
     };
   });
 }

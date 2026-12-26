@@ -2,12 +2,12 @@
 //   Employee: their own orders ("My orders").
 //   Owner / supervisor: choose the branch, then the employee (no "All": one person at a time).
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DayChip, SortChip, dayOfIso, sortByDate, useDayFilter, useSortDir } from '@/components/DayFilter';
-import { Banner, Card, Chips, Empty, Loading, StatusPill } from '@/components/ui';
-import { cachedBranches, fetchBranches, fetchSoldOrders, fetchWorkers, useLive, type SoldOrder } from '@/lib/api';
+import { Banner, Card, Chips, Empty, Loading, StatusPill, Tag } from '@/components/ui';
+import { cachedBranches, fetchBranches, fetchSentItemIds, fetchSoldOrders, fetchWorkers, useLive, type SoldOrder } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { money, monthYear, when } from '@/lib/format';
 import { t, tn } from '@/lib/i18n';
@@ -16,7 +16,7 @@ import { friendlyError } from '@/lib/supabase';
 import { C, R } from '@/lib/theme';
 import { ownerLike, type Branch, type OrderStatus, type Profile } from '@/lib/types';
 
-type SoldFilter = 'all' | OrderStatus | 'owed';
+type SoldFilter = 'all' | OrderStatus | 'factory' | 'owed';
 
 export default function OrderHistory() {
   const router = useRouter();
@@ -53,6 +53,19 @@ export default function OrderHistory() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<SoldFilter>('all');
   const everything = useMemo(() => live.data ?? [], [live.data]);
+  // 🏭 Pending is split: ⏳ not sent to the factory yet / 🏭 every product sent, waiting (same as the Orders screen)
+  const pendingKey = useMemo(() => everything.filter((o) => o.status === 'pending').map((o) => o.id).join(','), [everything]);
+  const sentLive = useLive(() => fetchSentItemIds(pendingKey ? pendingKey.split(',') : []), [pendingKey], `sold-sent-${idsKey}`, 'factory_sends');
+  const sentSet = useMemo(() => new Set(sentLive.data ?? []), [sentLive.data]);
+  const sentOf = useCallback((o: SoldOrder) => ({ sent: o.itemIds.filter((i) => sentSet.has(i)).length, total: o.itemIds.length }), [sentSet]);
+  const atFactory = useCallback(
+    (o: SoldOrder) => {
+      if (o.status !== 'pending') return false;
+      const s = sentOf(o);
+      return s.total > 0 && s.sent === s.total;
+    },
+    [sentOf],
+  );
   // 📅 day the order was made: today on open, ✕ = every day (the stats card always counts every day)
   const dayF = useDayFilter();
   const { day } = dayF;
@@ -60,24 +73,28 @@ export default function OrderHistory() {
   const all = useMemo(() => (day && !q.trim() ? everything.filter((o) => dayOfIso(o.created_at) === day) : everything), [everything, day, q]);
   const counts = useMemo(
     () => ({
-      pending: all.filter((o) => o.status === 'pending').length,
+      pending: all.filter((o) => o.status === 'pending' && !atFactory(o)).length,
+      factory: all.filter(atFactory).length,
       in_stock: all.filter((o) => o.status === 'in_stock').length,
       delivered: all.filter((o) => o.status === 'delivered').length,
       owed: all.filter((o) => o.balance > 0.001).length,
     }),
-    [all],
+    [all, atFactory],
   );
   const sort = useSortDir();
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean);
     const out = all.filter((o) => {
-      if (filter !== 'all' && (filter === 'owed' ? !(o.balance > 0.001) : o.status !== filter)) return false;
+      if (filter === 'owed' && !(o.balance > 0.001)) return false;
+      if (filter === 'factory' && !atFactory(o)) return false;
+      if (filter === 'pending' && (o.status !== 'pending' || atFactory(o))) return false;
+      if ((filter === 'in_stock' || filter === 'delivered') && o.status !== filter) return false;
       if (!words.length) return true;
       const h = norm([o.order_no, o.client_name, o.title].filter(Boolean).join(' '));
       return words.every((w) => h.includes(w));
     });
     return sortByDate(out, sort.dir, (o) => o.created_at);
-  }, [all, q, filter, sort.dir]);
+  }, [all, q, filter, sort.dir, atFactory]);
 
   // the numbers: this month / this year / still open / still owed
   const [now] = useState(() => new Date());
@@ -183,7 +200,8 @@ export default function OrderHistory() {
                   onChange={setFilter}
                   options={[
                     { value: 'all', label: t('All {0}', [all.length]) },
-                    { value: 'pending', label: t('Pending {0}', [counts.pending]) },
+                    { value: 'pending', label: t('⏳ Pending {0}', [counts.pending]) },
+                    { value: 'factory', label: t('🏭 At factory {0}', [counts.factory]) },
                     { value: 'in_stock', label: t('In Stock {0}', [counts.in_stock]) },
                     { value: 'delivered', label: t('Delivered {0}', [counts.delivered]) },
                     { value: 'owed', label: t('💰 Owed {0}', [counts.owed]) },
@@ -223,6 +241,20 @@ export default function OrderHistory() {
               ) : (
                 <Text style={[st.pay, { color: '#1E7A43' }]}>{t('✓ Paid')}</Text>
               )
+            ) : null}
+            {o.status === 'pending' && sentLive.data && o.itemIds.length ? (
+              <View style={{ marginTop: 6, flexDirection: 'row' }}>
+                {(() => {
+                  const s = sentOf(o);
+                  return s.sent === 0 ? (
+                    <Tag text={t('🏭 Not sent to factory yet')} color={C.white} bg="#B5651D" />
+                  ) : s.sent < s.total ? (
+                    <Tag text={t('🏭 {0}/{1} sent to factory', [s.sent, s.total])} color="#8A4B12" bg="#FBE7D3" />
+                  ) : (
+                    <Tag text={t('🏭 At the factory')} color="#5B4A8A" bg="#ECE7F8" />
+                  );
+                })()}
+              </View>
             ) : null}
           </Card>
         )}
